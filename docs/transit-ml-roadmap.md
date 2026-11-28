@@ -220,8 +220,18 @@ ordningen:
       Kalibreringen gör nytta (Platt-lutning 1,65: skogens sannolikheter var för nära mitten).
       De fyra nya featuresen ändrar nästan inget på TOI:erna, vilket var väntat: deras mål är
       Transit Labs egna falsklarm. `vetter-2` ligger i `data/transit/model/`.
-- [ ] Kör veckojobbet med `vetter-2` och jämför med `vetter-1` på Transit Labs kandidater
-      (ROC-AUC 0,833, 7 av 21 omatchade på 0,5 eller mer)
+- [x] Kör veckojobbet med `vetter-2` och jämför med `vetter-1` på Transit Labs kandidater
+      (2026-11-28):
+
+      | Modell | ROC-AUC | Kända planeter, medel | Omatchade på 0,5 eller mer |
+      |---|---:|---:|---:|
+      | `vetter-1` | 0,833 | 0,78 | 7 av 21 |
+      | `vetter-2` | 0,850 | 0,86 | 7 av 21 |
+
+      Bättre separation och högre betyg för kända planeter, men samma sju falsklarm överst
+      (0,78–0,98). Sex av dem har bara 3–4 transiter. Att höja `MinTransitsToScore` hjälper
+      inte: 20 kända planeter har också 3–5 transiter, och de får 0,63–0,99. Under 0,5 ligger
+      två kända planeter: TOI-2109 b (0,39, ultrahet jupiter) och HD 213885 b (0,26, USP).
 - [ ] Injection–recovery-rapport: andel återfunna som funktion av djup och period, för BLS
       ensamt och för BLS med vetting
 
@@ -232,6 +242,11 @@ sekvensmodellerna, parallellisering över prov i en batch och serialisering av n
 
 **Klart när:** `vetter-2` är minst lika bra som `vetter-1` på TOI:erna, har lägre Brier-poäng,
 och ger färre omatchade signaler på 0,5 eller mer i Transit Lab.
+
+**Utfall:** de två första målen är nådda, det tredje inte. Nästa steg för falsklarmen med få
+transiter: granska de sju signalerna (vyer per transit) för att se vad som skiljer dem från
+riktiga planeter med lika få transiter, innan nya features läggs till. Injection–recovery-
+rapporten står kvar.
 
 ### Fas 4: ML-betyg i Transit Lab
 

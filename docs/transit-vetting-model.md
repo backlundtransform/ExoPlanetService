@@ -94,7 +94,8 @@ model on its own candidates (`LabEvaluation`, at the end of the run's summary): 
 match a known planet count as planets, secondary eclipses and unmatched signals as not. A new
 planet among the unmatched signals would count against the model, so the numbers are for
 comparing models. `vetter-1` (2026-11-27): ROC-AUC 0.833; 7 of 21 unmatched signals scored 0.5
-or more.
+or more. `vetter-2` (2026-11-28): ROC-AUC 0.850, known planets 0.86 on average (0.78 before),
+still 7 of 21; six of the seven have only 3 or 4 transits.
 
 A high score partly reflects the TOI catalogue: the host star's temperature, surface gravity and
 radius are among the most used features, and some of that is how TOIs were selected and followed
