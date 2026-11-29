@@ -39,6 +39,11 @@ public sealed class TransitAnalyzerTests
         Assert.AreEqual(MatchStatus.FoundAtHarmonic, matches.Single(m => m.Name == "g").Status);
         Assert.AreEqual(2, matches.Single(m => m.Name == "g").CandidateIndex);
         Assert.AreEqual(MatchStatus.FoundAtHarmonic, matches.Single(m => m.Name == "h").Status); // 12 = 2 × 6
+
+        // HD 136352 c: 27.59 d is too long to see twice in the data, but BLS found a third of it.
+        var outOfRange = analyzer.MatchKnownPlanets([Planet("c", 27.59221), Planet("d", 107)], [Candidate(9.193)], maxPeriod: 26);
+        Assert.AreEqual(MatchStatus.FoundAtHarmonic, outOfRange.Single(m => m.Name == "c").Status);
+        Assert.AreEqual(MatchStatus.OutOfRange, outOfRange.Single(m => m.Name == "d").Status);
     }
 
     [TestMethod]
