@@ -21,19 +21,24 @@ public sealed class TransitAnalyzerTests
     public void MatchKnownPlanets_ClassifiesEachPlanet()
     {
         var analyzer = new TransitAnalyzer();
-        var candidates = new[] { Candidate(0.9415), Candidate(7.4) };
+        var candidates = new[] { Candidate(0.9415), Candidate(7.4), Candidate(5.351), Candidate(12.0) };
 
         var matches = analyzer.MatchKnownPlanets(
-            [Planet("b", 0.94145), Planet("c", 3.7), Planet("d", 50), Planet("e", null), Planet("f", 3.7 * 2)],
-            candidates, maxPeriod: 13);
+            [Planet("b", 0.94145), Planet("c", 3.7), Planet("d", 50), Planet("e", null), Planet("f", 3.7 * 2),
+             Planet("g", 16.05), Planet("h", 6.0)],
+            candidates, maxPeriod: 30);
 
         Assert.AreEqual(MatchStatus.Found, matches.Single(m => m.Name == "b").Status);
         Assert.AreEqual(0, matches.Single(m => m.Name == "b").CandidateIndex);
-        Assert.AreEqual(MatchStatus.FoundAtHarmonic, matches.Single(m => m.Name == "c").Status); // 7.4 = 2 × 3.7
         Assert.AreEqual(MatchStatus.OutOfRange, matches.Single(m => m.Name == "d").Status);
         Assert.AreEqual(MatchStatus.NoPeriod, matches.Single(m => m.Name == "e").Status);
-        // The 7.4-day candidate is already used by c, so f (7.4 d) is not found again.
-        Assert.AreEqual(MatchStatus.NotFound, matches.Single(m => m.Name == "f").Status);
+        // f has the 7.4-day candidate at its own period; c (2 × 3.7) cannot take it as a harmonic first.
+        Assert.AreEqual(MatchStatus.Found, matches.Single(m => m.Name == "f").Status);
+        Assert.AreEqual(MatchStatus.NotFound, matches.Single(m => m.Name == "c").Status);
+        // TOI-700 c: BLS found a third of its 16.05-day period.
+        Assert.AreEqual(MatchStatus.FoundAtHarmonic, matches.Single(m => m.Name == "g").Status);
+        Assert.AreEqual(2, matches.Single(m => m.Name == "g").CandidateIndex);
+        Assert.AreEqual(MatchStatus.FoundAtHarmonic, matches.Single(m => m.Name == "h").Status); // 12 = 2 × 6
     }
 
     [TestMethod]
@@ -134,6 +139,9 @@ public sealed class TransitAnalyzerTests
 
         // The planet: 27 days at a 3.2-day period gives 8 or 9 transits.
         Assert.IsTrue(scored.Candidates[0].TransitsObserved is >= 8 and <= 9, $"{scored.Candidates[0].TransitsObserved} transits");
+
+        // Synthetic data has no gaps inside the sector: every transit away from its ends is clean.
+        Assert.IsGreaterThanOrEqualTo(scored.Candidates[0].TransitsObserved!.Value - 1, scored.Candidates[0].CleanTransits!.Value);
 
         var tooFew = new TransitAnalyzer(new TransitAnalysisOptions { TrialPeriods = 8000, MinTransitsToScore = 20 }, vetter)
             .Analyze(star, [Planet("Test b", 3.2)], 1, [SyntheticSector()], DateTimeOffset.UnixEpoch);

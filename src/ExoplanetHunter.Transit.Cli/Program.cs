@@ -154,7 +154,7 @@ return failures == targets.Length && targets.Length > 0 ? 1 : 0;
 static string Scores(TransitResult result) =>
     string.Join(", ", result.Candidates.Select(c =>
         c.VettingScore is { } p ? p.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-        : c.TransitsObserved is { } n ? $"– ({n} transits)"
+        : c.TransitsObserved is { } n ? (c.CleanTransits is { } k && k < n ? $"– ({k} of {n} transits clean)" : $"– ({n} transits)")
         : "–"));
 
 static Dictionary<string, string> ParseArgs(string[] args)

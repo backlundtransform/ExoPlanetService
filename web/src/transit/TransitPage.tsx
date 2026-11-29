@@ -223,7 +223,9 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
       {c.vettingScore == null && c.transitsObserved != null && !c.secondaryEclipseOf && (
         <p className="vetting-badge">
           <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}
-          {t('transit.vetting_too_few', { count: c.transitsObserved })}
+          {c.cleanTransits != null && c.cleanTransits < c.transitsObserved
+            ? t('transit.vetting_unclean', { clean: c.cleanTransits, count: c.transitsObserved })
+            : t('transit.vetting_too_few', { count: c.transitsObserved })}
         </p>
       )}
       {c.warnings.length > 0 && (

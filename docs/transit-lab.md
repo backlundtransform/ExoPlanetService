@@ -133,10 +133,13 @@ by [`TransitAnalyzer`](../src/ExoplanetHunter.Transit/TransitAnalyzer.cs).
    | Status | Meaning |
    |---|---|
    | `found` | A candidate's period is within 1 % of the planet's period |
-   | `found-at-harmonic` | A candidate is at twice or half the period, where BLS often locks on |
+   | `found-at-harmonic` | A candidate is at 2, 3, 4 or 5 times the period or that fraction of it, where BLS often locks on (TOI-700 c and HD 136352 c were found at a third) |
    | `not-found` | No candidate matches. The planet is often too small or shallow for the noise, or it does not transit |
    | `out-of-range` | The period is longer than half the observed span, so two transits cannot be seen |
    | `no-period` | The catalogue has no period for the planet |
+
+   Every planet is first compared at its own period and only then at harmonics, so a harmonic of
+   one planet cannot take the candidate of another in a resonant chain.
 
    Each candidate is matched to at most one planet.
 9. **Mark secondary eclipses.** A candidate with the same period as a found planet but half an
@@ -163,6 +166,16 @@ by [`TransitAnalyzer`](../src/ExoplanetHunter.Transit/TransitAnalyzer.cs).
     artefact seen once or twice. In the first scored run, unmatched signals with 0–5 transits
     averaged 0.6 while those with 6 or more averaged 0.24, and known planets were barely affected
     (3 of 96 had fewer than 3 transits).
+
+    Only **clean** transits count towards the 3 (`cleanTransits` in the result, `CleanTransits`
+    in the code): at least 90 % of the transit's points have data, its centre is at least 0.25 d
+    from a gap (more than 10 missing cadences) or the end of the data, and it is not beside another
+    candidate's transit (within both half-durations plus the longer duration, at least 0.25 d but
+    at most a tenth of the other period). A per-transit look at the unmatched signals the model
+    scored highest (2026-11-29) found each was two or three such events joined into one period: a
+    single transit of a known long-period planet, dips at gaps where the background rises, a
+    transit with a fifth of its points, the ripple beside a deep transit. Real planets with as few
+    transits had them all clean. The card then says how many of the transits are clean.
 
     The result records the model's name (`vettingModel`). When the model file changes, the next
     run scores every star again. A model file that no longer loads (for example after a
