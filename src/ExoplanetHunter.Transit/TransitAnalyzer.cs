@@ -66,7 +66,7 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
     /// Bump when a change to the analysis (or to the Engines package) changes the results, so the
     /// next scheduled run re-analyses every star instead of keeping results it would reuse.
     /// </summary>
-    public const int Version = 5;
+    public const int Version = 6;
 
     private readonly TransitAnalysisOptions _options = options ?? new();
 
@@ -215,7 +215,7 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
     }
 
     private static Ephemeris ToEphemeris(TransitCandidate c) =>
-        new(c.Parameters.Period, c.Parameters.Epoch, c.Parameters.Duration);
+        new(c.Parameters.Period, c.Parameters.Epoch, c.Parameters.Duration, c.Parameters.Depth);
 
     /// <summary>The host star for the vetting features: radius, mass and temperature from the catalogue.</summary>
     internal static StellarProperties? HostStar(Star star) =>
@@ -236,22 +236,22 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
         {
             if (ordered[k].Period is not { } period || period <= 0)
                 matches[k] = new KnownPlanetMatch(ordered[k].Name, null, MatchStatus.NoPeriod, null);
-            else if (period > maxPeriod)
-                matches[k] = new KnownPlanetMatch(ordered[k].Name, period, MatchStatus.OutOfRange, null);
-            else if (FindCandidate(candidates, used, c => IsRatio(c.PeriodDays, period, 1)) is var exact and >= 0)
+            else if (period <= maxPeriod && FindCandidate(candidates, used, c => IsRatio(c.PeriodDays, period, 1)) is var exact and >= 0)
             {
                 used.Add(exact);
                 matches[k] = new KnownPlanetMatch(ordered[k].Name, period, MatchStatus.Found, exact);
             }
         }
 
-        // Then the rest at a harmonic, lowest order first.
+        // Then the rest at a harmonic, lowest order first. A planet whose period is too long to
+        // see two transits can still be found at a fraction of it (HD 136352 c, 27.6 d, at a third).
         foreach (double ratio in _options.HarmonicRatios)
         {
             for (int k = 0; k < ordered.Length; k++)
             {
                 if (matches[k] is not null) continue;
                 double period = ordered[k].Period!.Value;
+                if (period * ratio > maxPeriod) continue;
                 int harmonic = FindCandidate(candidates, used, c => IsRatio(c.PeriodDays, period, ratio));
                 if (harmonic < 0) continue;
                 used.Add(harmonic);
@@ -259,7 +259,8 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
             }
         }
 
-        return matches.Select((m, k) => m ?? new KnownPlanetMatch(ordered[k].Name, ordered[k].Period, MatchStatus.NotFound, null)).ToList();
+        return matches.Select((m, k) => m ?? new KnownPlanetMatch(ordered[k].Name, ordered[k].Period,
+            ordered[k].Period > maxPeriod ? MatchStatus.OutOfRange : MatchStatus.NotFound, null)).ToList();
     }
 
     /// <summary>

@@ -1,11 +1,11 @@
 namespace ExoplanetHunter.Transit.Vetting;
 
-/// <summary>A transit signal by its ephemeris: period, first transit (BTJD) and duration, in days.</summary>
-public readonly record struct Ephemeris(double Period, double Epoch, double Duration);
+/// <summary>A transit signal by its ephemeris: period, a transit time (BTJD) and duration in days, and its depth (relative flux).</summary>
+public readonly record struct Ephemeris(double Period, double Epoch, double Duration, double Depth = 0);
 
 /// <summary>
-/// Counts the transits of a candidate that the data shows cleanly: fully covered, away from gaps
-/// and the ends of the data, and away from the transits of the star's other candidates.
+/// Counts the transits of a candidate that the data shows cleanly: covered, away from gaps and
+/// the ends of the data, not overlapping another candidate's transit and not beside a much deeper one.
 /// </summary>
 /// <remarks>
 /// A per-transit inspection of the unmatched signals that the vetting model scored highest
@@ -16,24 +16,37 @@ public readonly record struct Ephemeris(double Period, double Epoch, double Dura
 /// the model learned from hold almost no such signals, because TESS's own pipeline had removed
 /// them, so the model cannot learn to recognise them; a candidate with too few clean transits is
 /// therefore left unscored.
+///
+/// The limits were set on that first run (2026-11-29): a first version (90 % coverage, 0.25 d
+/// from gaps, a wide margin around every other candidate) left 11 known planets unscored, mostly
+/// in compact multi-planet systems; these limits keep all but one of them and still leave the
+/// false signals unscored.
 /// </remarks>
 public static class CleanTransits
 {
     /// <summary>Share of the transit's expected points that must have data.</summary>
-    public const double MinCoverage = 0.9;
+    public const double MinCoverage = 0.8;
 
-    /// <summary>Distance from the transit centre to the nearest gap or end of the data.</summary>
-    public const double MinEdgeDays = 0.25;
+    /// <summary>
+    /// Distance from the transit centre to the nearest gap or end of the data, in durations: a
+    /// full duration between the transit's edge and the gap, where the flux often ramps.
+    /// </summary>
+    public const double MinEdgeDurations = 1.5;
 
     /// <summary>A pause longer than this many cadences splits the data into segments.</summary>
     public const int GapCadences = 10;
 
     /// <summary>
-    /// How far beside another candidate's transit (beyond both half-durations) a transit is
-    /// still disturbed: a detrending filter leaves a ripple there. Capped at a tenth of the
-    /// other period, so a short-period planet does not blank out the whole light curve.
+    /// A transit beside one at least this many times deeper is disturbed by it: a detrending
+    /// filter leaves a ripple there (seen 0.3 d from HD 189733 b's 2.4 % transits).
     /// </summary>
-    public const double NeighbourMarginDays = 0.25;
+    public const double DeepNeighbourRatio = 5;
+
+    /// <summary>
+    /// How far beside a much deeper transit (beyond both half-durations) the ripple reaches.
+    /// Capped at a quarter of the deeper candidate's period.
+    /// </summary>
+    public const double DeepNeighbourMarginDays = 0.5;
 
     /// <summary>
     /// Clean transits of <paramref name="candidate"/> in the sorted times <paramref name="time"/>
@@ -61,21 +74,24 @@ public static class CleanTransits
             if (PointsWithin(time, tc, candidate.Duration / 2) < MinCoverage * expected)
                 continue;
             var segment = segments.FirstOrDefault(s => s.Start <= tc && tc <= s.End);
-            if (segment == default || tc - segment.Start < MinEdgeDays || segment.End - tc < MinEdgeDays)
+            double minEdge = MinEdgeDurations * candidate.Duration;
+            if (segment == default || tc - segment.Start < minEdge || segment.End - tc < minEdge)
                 continue;
-            if (neighbours.Any(o => NearTransit(tc, candidate.Duration, o)))
+            if (neighbours.Any(o => NearTransit(tc, candidate, o)))
                 continue;
             clean++;
         }
         return clean;
     }
 
-    private static bool NearTransit(double tc, double duration, Ephemeris other)
+    /// <summary>The transit at <paramref name="tc"/> overlaps one of <paramref name="other"/>, or sits beside a much deeper one.</summary>
+    private static bool NearTransit(double tc, Ephemeris candidate, Ephemeris other)
     {
         double offset = tc - other.Epoch;
         offset -= Math.Round(offset / other.Period) * other.Period;
-        double margin = Math.Max(Math.Max(duration, other.Duration), Math.Min(NeighbourMarginDays, other.Period / 10));
-        return Math.Abs(offset) < (duration + other.Duration) / 2 + margin;
+        bool deep = other.Depth >= DeepNeighbourRatio * candidate.Depth && other.Depth > 0;
+        double margin = deep ? Math.Min(DeepNeighbourMarginDays, other.Period / 4) : 0;
+        return Math.Abs(offset) < (candidate.Duration + other.Duration) / 2 + margin;
     }
 
     private static int PointsWithin(IReadOnlyList<double> time, double centre, double halfWidth)

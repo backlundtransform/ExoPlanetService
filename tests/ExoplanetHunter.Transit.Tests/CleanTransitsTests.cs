@@ -26,7 +26,7 @@ public sealed class CleanTransitsTests
     [TestMethod]
     public void Count_SkipsTransitsNearTheEnds()
     {
-        // 0.1 d after the start: fully covered, but too close to the end of the data.
+        // 0.1 d after the start: fully covered, but less than 1.5 durations (0.15 d) from the end of the data.
         int clean = CleanTransits.Count(Times(), new Ephemeris(6, 0.1, 0.1), []);
 
         Assert.AreEqual(4, clean); // 6.1, 12.1, 18.1, 24.1
@@ -35,21 +35,27 @@ public sealed class CleanTransitsTests
     [TestMethod]
     public void Count_SkipsPartlyCoveredTransits()
     {
-        // 8 missing cadences in the transit at 4: not a gap (fewer than 10), but under 90 % covered.
-        var time = Times((3.99, 3.99 + 8 * Cadence));
+        // Two holes of 8 cadences in the transit at 4: not gaps (fewer than 10 each), but under 80 % covered.
+        var time = Times((3.96, 3.96 + 8 * Cadence), (4.01, 4.01 + 8 * Cadence));
 
         Assert.AreEqual(7, CleanTransits.Count(time, new Ephemeris(3, 1, 0.1), []));
     }
 
     [TestMethod]
-    public void Count_SkipsTransitsBesideAnotherCandidate()
+    public void Count_SkipsTransitsOverlappingOrBesideADeeperCandidate()
     {
-        var candidate = new Ephemeris(3, 1, 0.1);
+        var candidate = new Ephemeris(3, 1, 0.1, Depth: 0.001);
 
-        // 0.3 d from every transit of a candidate with the same period: inside the ripple a detrending filter leaves.
-        Assert.AreEqual(0, CleanTransits.Count(Times(), candidate, [new Ephemeris(3, 1.3, 0.1)]));
+        // Overlapping another candidate's transits.
+        Assert.AreEqual(0, CleanTransits.Count(Times(), candidate, [new Ephemeris(3, 1.05, 0.1, 0.001)]));
 
-        // A 0.5-day planet 0.25 d away: the margin is capped at a tenth of its period, so it does not blank everything.
-        Assert.AreEqual(8, CleanTransits.Count(Times(), candidate, [new Ephemeris(0.5, 1.25, 0.05)]));
+        // 0.3 d from a planet of similar depth: separate transits, both clean (compact multi-planet systems).
+        Assert.AreEqual(8, CleanTransits.Count(Times(), candidate, [new Ephemeris(3, 1.3, 0.1, 0.003)]));
+
+        // 0.3 d from transits 20 times deeper: inside the ripple a detrending filter leaves (HD 189733 b).
+        Assert.AreEqual(0, CleanTransits.Count(Times(), candidate, [new Ephemeris(3, 1.3, 0.1, 0.02)]));
+
+        // A deep 0.5-day planet 0.25 d away: the margin is capped at a quarter of its period, so it does not blank everything.
+        Assert.AreEqual(8, CleanTransits.Count(Times(), candidate, [new Ephemeris(0.5, 1.25, 0.05, 0.02)]));
     }
 }

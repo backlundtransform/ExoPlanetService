@@ -245,12 +245,18 @@ ordningen:
 - [x] Matchning mot katalogen på harmoniker 2–5 och 1/2–1/5, och först på egen period för alla
       planeter (`TransitAnalysisOptions.HarmonicRatios`)
 - [x] Bara rena transiter räknas mot `MinTransitsToScore` (`CleanTransits`, `cleanTransits` i
-      resultatet, `TransitAnalyzer.Version = 5`): minst 90 % täckning, minst 0,25 d från glapp
-      och kanter, inte bredvid en annan kandidats transit. En regel, inte en feature: TOI:erna
-      har nästan inga sådana exempel. Veckosammanfattningen räknar hur många kända planeter
-      regeln lämnar utan betyg.
-- [ ] Kör veckojobbet och mät: omatchade på 0,5 eller mer, och kända planeter utan betyg på
-      grund av regeln (HD 108236 e väntas: en av tre transiter har 35 % av punkterna)
+      resultatet). En regel, inte en feature: TOI:erna har nästan inga sådana exempel.
+      Veckosammanfattningen räknar hur många kända planeter regeln lämnar utan betyg.
+- [x] Första körningen (version 5, 90 % täckning, 0,25 d från glapp, marginal runt alla andra
+      kandidater): ROC-AUC 0,927, omatchade på 0,5 eller mer 2 av 12, men 11 kända planeter
+      utan betyg, mest i täta system (TOI-178, TOI-270, TOI-561, TOI-421). HD 136352 c
+      matchades inte, eftersom planeter utanför periodområdet aldrig prövades mot harmoniker.
+- [x] Justerat (version 6): minst 80 % täckning, minst 1,5 varaktigheter från glapp, och bara
+      överlapp med andra kandidater, eller närhet (0,5 d) till en minst 5 gånger djupare
+      transit, räknas. Planeter utanför periodområdet prövas mot bråkdelar av perioden.
+      Kontrollerat transit för transit mot MAST-data: 10 av de 11 får tillbaka betyget (inte
+      HD 108236 e, som har två hela transiter), och alla falsklarm förblir utan betyg.
+- [ ] Kör veckojobbet med version 6 och bekräfta
 - [ ] Injection–recovery-rapport: andel återfunna som funktion av djup och period, för BLS
       ensamt och för BLS med vetting
 
