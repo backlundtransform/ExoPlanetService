@@ -66,6 +66,13 @@ public sealed record TransitCandidateResult
     /// </summary>
     public int? TransitsObserved { get; init; }
 
+    /// <summary>
+    /// Of <see cref="TransitsObserved"/>, the transits that are clean: fully covered, away from
+    /// gaps and the ends of the data, and away from the other candidates' transits
+    /// (<see cref="Vetting.CleanTransits"/>). Too few and there is no <see cref="VettingScore"/>.
+    /// </summary>
+    public int? CleanTransits { get; init; }
+
     public required string Disposition { get; init; }
     public required IReadOnlyList<string> Warnings { get; init; }
 

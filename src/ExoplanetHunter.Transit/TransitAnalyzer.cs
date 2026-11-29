@@ -38,6 +38,21 @@ public sealed record TransitAnalysisOptions
     /// more 0.24.
     /// </summary>
     public int MinTransitsToScore { get; init; } = 3;
+
+    /// <summary>
+    /// Count only clean transits (<see cref="CleanTransits"/>) towards <see cref="MinTransitsToScore"/>:
+    /// fully covered, away from gaps and the ends of the data, and away from the other candidates'
+    /// transits. Off counts every transit with data.
+    /// </summary>
+    public bool RequireCleanTransits { get; init; } = true;
+
+    /// <summary>
+    /// Period ratios at which a candidate still counts as a catalogue planet when no candidate has
+    /// its period, in the order they are tried. BLS locks on to a fraction of the true period
+    /// when only every second or third dip is a transit (seen for TOI-700 c and HD 136352 c at a
+    /// third), and to a multiple when transits fall in gaps.
+    /// </summary>
+    public IReadOnlyList<double> HarmonicRatios { get; init; } = [2, 1 / 2.0, 3, 1 / 3.0, 4, 1 / 4.0, 5, 1 / 5.0];
 }
 
 /// <summary>
@@ -51,7 +66,7 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
     /// Bump when a change to the analysis (or to the Engines package) changes the results, so the
     /// next scheduled run re-analyses every star instead of keeping results it would reuse.
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     private readonly TransitAnalysisOptions _options = options ?? new();
 
@@ -93,7 +108,7 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
 
         var scores = Vet(unbinned, star, candidates);
         var candidateResults = found
-            .Select((x, i) => x.Result with { VettingScore = scores[i].Score, TransitsObserved = scores[i].Transits })
+            .Select((x, i) => x.Result with { VettingScore = scores[i].Score, TransitsObserved = scores[i].Transits, CleanTransits = scores[i].Clean })
             .ToList();
         var known = MatchKnownPlanets(knownPlanets, candidateResults, config.MaxPeriodDays);
         foreach (var match in known.Where(k => k.CandidateIndex is not null))
@@ -165,14 +180,14 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
 
     /// <summary>
     /// Vetting score of each candidate, computed as the training data was: on the 2-minute light
-    /// curve, detrended with the biweight filter while all candidates are masked, and the number
-    /// of its transits that have data. The score is null without a model, for a candidate with
-    /// fewer than <see cref="TransitAnalysisOptions.MinTransitsToScore"/> transits, and for one
-    /// that cannot be measured.
+    /// curve, detrended with the biweight filter while all candidates are masked, with the number
+    /// of its transits that have data and the number that are clean. The score is null without a
+    /// model, for a candidate with fewer than <see cref="TransitAnalysisOptions.MinTransitsToScore"/>
+    /// (clean) transits, and for one that cannot be measured.
     /// </summary>
-    private (double? Score, int? Transits)[] Vet(LightCurve unbinned, Star star, TransitCandidate[] candidates)
+    private (double? Score, int? Transits, int? Clean)[] Vet(LightCurve unbinned, Star star, TransitCandidate[] candidates)
     {
-        var scores = new (double? Score, int? Transits)[candidates.Length];
+        var scores = new (double? Score, int? Transits, int? Clean)[candidates.Length];
         if (vetter is null || candidates.Length == 0)
             return scores;
 
@@ -184,9 +199,12 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
             {
                 var features = VettingFeatureExtractor.Extract(detrended, candidates[i].Parameters, stellar);
                 int transits = (int)features[VettingFeatures.TransitCount];
-                scores[i] = (transits >= _options.MinTransitsToScore
+                int clean = CleanTransits.Count(unbinned.Time, ToEphemeris(candidates[i]),
+                    candidates.Where((_, j) => j != i).Select(ToEphemeris));
+                int counted = _options.RequireCleanTransits ? clean : transits;
+                scores[i] = (transits >= _options.MinTransitsToScore && counted >= _options.MinTransitsToScore
                     ? Math.Round(vetter.Probability(VettingFeatures.ToVector(features)), 3)
-                    : null, transits);
+                    : null, transits, clean);
             }
             catch (ArgumentException)
             {
@@ -195,6 +213,9 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
         }
         return scores;
     }
+
+    private static Ephemeris ToEphemeris(TransitCandidate c) =>
+        new(c.Parameters.Period, c.Parameters.Epoch, c.Parameters.Duration);
 
     /// <summary>The host star for the vetting features: radius, mass and temperature from the catalogue.</summary>
     internal static StellarProperties? HostStar(Star star) =>
@@ -205,46 +226,40 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
     internal IReadOnlyList<KnownPlanetMatch> MatchKnownPlanets(IEnumerable<Planet> planets,
         IReadOnlyList<TransitCandidateResult> candidates, double maxPeriod)
     {
-        var matches = new List<KnownPlanetMatch>();
+        var ordered = planets.OrderBy(p => p.Period ?? double.MaxValue).ToArray();
+        var matches = new KnownPlanetMatch?[ordered.Length];
         var used = new HashSet<int>();
 
-        foreach (var planet in planets.OrderBy(p => p.Period ?? double.MaxValue))
+        // First every planet at its own period, so that a harmonic of one planet cannot take the
+        // candidate of another (resonant chains have periods in ratios like 2:1 and 3:1).
+        for (int k = 0; k < ordered.Length; k++)
         {
-            if (planet.Period is not { } period || period <= 0)
-            {
-                matches.Add(new KnownPlanetMatch(planet.Name, null, MatchStatus.NoPeriod, null));
-                continue;
-            }
-
-            if (period > maxPeriod)
-            {
-                matches.Add(new KnownPlanetMatch(planet.Name, period, MatchStatus.OutOfRange, null));
-                continue;
-            }
-
-            int exact = FindCandidate(candidates, used, c => Math.Abs(c.PeriodDays / period - 1) < _options.MatchTolerance);
-            if (exact >= 0)
+            if (ordered[k].Period is not { } period || period <= 0)
+                matches[k] = new KnownPlanetMatch(ordered[k].Name, null, MatchStatus.NoPeriod, null);
+            else if (period > maxPeriod)
+                matches[k] = new KnownPlanetMatch(ordered[k].Name, period, MatchStatus.OutOfRange, null);
+            else if (FindCandidate(candidates, used, c => IsRatio(c.PeriodDays, period, 1)) is var exact and >= 0)
             {
                 used.Add(exact);
-                matches.Add(new KnownPlanetMatch(planet.Name, period, MatchStatus.Found, exact));
-                continue;
+                matches[k] = new KnownPlanetMatch(ordered[k].Name, period, MatchStatus.Found, exact);
             }
-
-            // BLS often locks on to half or twice the true period.
-            int harmonic = FindCandidate(candidates, used, c =>
-                Math.Abs(c.PeriodDays / period - 2) < 2 * _options.MatchTolerance ||
-                Math.Abs(c.PeriodDays / period - 0.5) < _options.MatchTolerance / 2);
-            if (harmonic >= 0)
-            {
-                used.Add(harmonic);
-                matches.Add(new KnownPlanetMatch(planet.Name, period, MatchStatus.FoundAtHarmonic, harmonic));
-                continue;
-            }
-
-            matches.Add(new KnownPlanetMatch(planet.Name, period, MatchStatus.NotFound, null));
         }
 
-        return matches;
+        // Then the rest at a harmonic, lowest order first.
+        foreach (double ratio in _options.HarmonicRatios)
+        {
+            for (int k = 0; k < ordered.Length; k++)
+            {
+                if (matches[k] is not null) continue;
+                double period = ordered[k].Period!.Value;
+                int harmonic = FindCandidate(candidates, used, c => IsRatio(c.PeriodDays, period, ratio));
+                if (harmonic < 0) continue;
+                used.Add(harmonic);
+                matches[k] = new KnownPlanetMatch(ordered[k].Name, period, MatchStatus.FoundAtHarmonic, harmonic);
+            }
+        }
+
+        return matches.Select((m, k) => m ?? new KnownPlanetMatch(ordered[k].Name, ordered[k].Period, MatchStatus.NotFound, null)).ToList();
     }
 
     /// <summary>
@@ -270,6 +285,10 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
             return primary is null ? c : c with { SecondaryEclipseOf = primary.MatchedPlanet };
         }).ToList();
     }
+
+    /// <summary>True when the candidate's period is <paramref name="ratio"/> times the planet's, within the match tolerance.</summary>
+    private bool IsRatio(double candidatePeriod, double planetPeriod, double ratio) =>
+        Math.Abs(candidatePeriod / (planetPeriod * ratio) - 1) < _options.MatchTolerance;
 
     private static int FindCandidate(IReadOnlyList<TransitCandidateResult> candidates, HashSet<int> used, Func<TransitCandidateResult, bool> predicate)
     {

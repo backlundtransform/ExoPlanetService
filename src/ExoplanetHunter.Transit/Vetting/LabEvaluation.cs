@@ -23,6 +23,8 @@ public sealed record LabEvaluation(
     int SecondaryEclipses,
     int Unmatched,
     int Unscored,
+    int UnscoredUnclean,
+    int PlanetsUnscoredUnclean,
     double? PlanetMean,
     double? SecondaryMean,
     double? UnmatchedMean,
@@ -30,13 +32,15 @@ public sealed record LabEvaluation(
     double? RocAuc,
     IReadOnlyList<UnmatchedSignal> HighestUnmatched)
 {
-    public static LabEvaluation Evaluate(IEnumerable<TransitResult> results, int highest = 5)
+    /// <param name="minTransits">The analysis' <see cref="TransitAnalysisOptions.MinTransitsToScore"/>: a candidate
+    /// with that many transits but fewer clean ones was left unscored by the clean-transit rule.</param>
+    public static LabEvaluation Evaluate(IEnumerable<TransitResult> results, int highest = 5, int minTransits = 3)
     {
         var planets = new List<double>();
         var secondaries = new List<double>();
         var unmatched = new List<UnmatchedSignal>();
         var models = new SortedSet<string>(StringComparer.Ordinal);
-        int unscored = 0;
+        int unscored = 0, unclean = 0, planetsUnclean = 0;
 
         foreach (var result in results)
         {
@@ -44,7 +48,16 @@ public sealed record LabEvaluation(
             models.Add(result.VettingModel);
             foreach (var c in result.Candidates)
             {
-                if (c.VettingScore is not { } score) { unscored++; continue; }
+                if (c.VettingScore is not { } score)
+                {
+                    unscored++;
+                    if (c.TransitsObserved >= minTransits && c.CleanTransits < minTransits)
+                    {
+                        unclean++;
+                        if (c.MatchedPlanet is not null) planetsUnclean++;
+                    }
+                    continue;
+                }
                 if (c.SecondaryEclipseOf is not null) secondaries.Add(score);
                 else if (c.MatchedPlanet is not null) planets.Add(score);
                 else unmatched.Add(new UnmatchedSignal(result.StarName, c.PeriodDays, c.TransitsObserved, score));
@@ -54,7 +67,7 @@ public sealed record LabEvaluation(
         var negatives = secondaries.Concat(unmatched.Select(u => u.Score)).ToList();
         return new LabEvaluation(
             models.ToArray(),
-            planets.Count, secondaries.Count, unmatched.Count, unscored,
+            planets.Count, secondaries.Count, unmatched.Count, unscored, unclean, planetsUnclean,
             Mean(planets), Mean(secondaries), Mean(unmatched.Select(u => u.Score).ToList()),
             unmatched.Count(u => u.Score >= 0.5),
             planets.Count > 0 && negatives.Count > 0 ? Auc(planets, negatives) : null,
@@ -83,7 +96,7 @@ public sealed record LabEvaluation(
         Line($"| Secondary eclipses | {SecondaryEclipses} | {Format(SecondaryMean)} |");
         Line($"| Unmatched signals | {Unmatched} | {Format(UnmatchedMean)} |");
         sb.AppendLine();
-        Line($"ROC-AUC, known planets against the rest: {Format(RocAuc, "0.000")}. Unmatched signals at 0.5 or more: {UnmatchedAboveHalf} of {Unmatched}. Not scored (too few transits): {Unscored}.");
+        Line($"ROC-AUC, known planets against the rest: {Format(RocAuc, "0.000")}. Unmatched signals at 0.5 or more: {UnmatchedAboveHalf} of {Unmatched}. Not scored: {Unscored}, of which {UnscoredUnclean} for too few clean transits ({PlanetsUnscoredUnclean} of them known planets).");
         if (HighestUnmatched.Count > 0)
         {
             sb.AppendLine();

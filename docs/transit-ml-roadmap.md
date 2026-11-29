@@ -232,6 +232,25 @@ ordningen:
       (0,78–0,98). Sex av dem har bara 3–4 transiter. Att höja `MinTransitsToScore` hjälper
       inte: 20 kända planeter har också 3–5 transiter, och de får 0,63–0,99. Under 0,5 ligger
       två kända planeter: TOI-2109 b (0,39, ultrahet jupiter) och HD 213885 b (0,26, USP).
+- [x] Granska de sju signalerna transit för transit (2026-11-29, MAST-data, skript utanför repot).
+      Ingen är en okänd planet som modellen bedömt fel:
+      - TOI-700 5,35 d och HD 136352 9,19 d är kända planeter (c) på en tredjedel av perioden,
+        som matchningen bara sökte på ½ och 2×.
+      - Övriga fem är två eller tre händelser hopkopplade till en period: en enda transit av en
+        känd långperiodisk planet (HD 73583 c, HD 106315 c), dippar vid glapp och segmentkanter
+        med flaggade punkter och stigande bakgrund, transiter med 17–26 % av punkterna, och
+        rippel bredvid HD 189733 b:s djupa transiter.
+      - Riktiga planeter med lika få transiter (HD 73583 b, TOI-125 c, HD 136352 b, TOI-1266 b,
+        TOI-421 c) har alla transiter hela och fria från glapp.
+- [x] Matchning mot katalogen på harmoniker 2–5 och 1/2–1/5, och först på egen period för alla
+      planeter (`TransitAnalysisOptions.HarmonicRatios`)
+- [x] Bara rena transiter räknas mot `MinTransitsToScore` (`CleanTransits`, `cleanTransits` i
+      resultatet, `TransitAnalyzer.Version = 5`): minst 90 % täckning, minst 0,25 d från glapp
+      och kanter, inte bredvid en annan kandidats transit. En regel, inte en feature: TOI:erna
+      har nästan inga sådana exempel. Veckosammanfattningen räknar hur många kända planeter
+      regeln lämnar utan betyg.
+- [ ] Kör veckojobbet och mät: omatchade på 0,5 eller mer, och kända planeter utan betyg på
+      grund av regeln (HD 108236 e väntas: en av tre transiter har 35 % av punkterna)
 - [ ] Injection–recovery-rapport: andel återfunna som funktion av djup och period, för BLS
       ensamt och för BLS med vetting
 

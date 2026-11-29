@@ -100,6 +100,8 @@ export interface TransitCandidate {
   vettingScore?: number | null
   /** Transits with data, counted when vetted; too few and there is no vettingScore. */
   transitsObserved?: number | null
+  /** Of transitsObserved, those fully covered and away from gaps and other candidates' transits. */
+  cleanTransits?: number | null
   disposition: string
   warnings: string[]
   /** Phase −0.5…0.5 (transit at 0) against flux. */
