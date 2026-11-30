@@ -1,9 +1,9 @@
 # Roadmap: ML-vetting i Transit Lab
 
-> Status 2026-11-25: fas 0 och 1 klara (datamängden `dataset-3`: 11 776 exempel, varav 2 299 riktiga
-> TOI:er). Fas 2: CSharpNumerics 4.5.0-preview.1 och Engines 1.3.0-preview.1 är släppta som
-> förhandsversioner; träningskommandot och workflowen finns på grenen `transit-ml/phase-2-train`.
-> Stabila releaser görs när roadmapen är klar.
+> Status 2026-11-30: fas 0–4 klara. Transit Lab ger varje kandidat ett kalibrerat planetbetyg
+> (`vetter-2`), och falsklarm med få transiter lämnas utan betyg. CSharpNumerics 4.5.0 och
+> Engines 1.3.0 är släppta som stabila versioner. Kvar: fas 5 (fler stjärnor, live-validering,
+> injection–recovery) och, när datamängden är större, CNN och stacking.
 > Berör tre repon: **CSharpNumerics** (ML-byggstenar), **CSharpNumerics.Engines** (exoplanetmotorn)
 > och **ExoPlanetService** (data, träning, Transit Lab, webb).
 
@@ -352,11 +352,16 @@ CSharpNumerics 4.5.0-preview.1 (GroupKFold, sannolikheter, vikter, mått, snabba
                                     → fas 2   (släppta som förhandsversioner)
 Engines 1.3.0-preview.2 (kalibrering, feature-schema 2; ingen ny CSharpNumerics behövs)
                                     → fas 3
-CSharpNumerics 4.5.0-preview.N (djupare CNN, Adam, parallellisering, serialisering)
-   → Engines 1.3.0-preview.N (CNN + stacking)
+CSharpNumerics 4.5.0 + Engines 1.3.0 (stabila, samma kod som förhandsversionerna)
+                                    → 2026-11-30 (släppta)
+CSharpNumerics 4.6.0-preview.N (djupare CNN, Adam, parallellisering, serialisering)
+   → Engines 1.4.0-preview.N (CNN + stacking)
                                     → senare, när datamängden är större
-CSharpNumerics 4.5.0 + Engines 1.3.0 (stabila) när roadmapen är klar
 ```
+
+Fas 3 gav ingen ny release: utfallet kom från regler i ExoPlanetService (rena transiter,
+harmoniker), inte från biblioteken. Stabila 4.5.0 och 1.3.0 släpptes därför efter fas 3, i stället
+för efter hela roadmapen.
 
 Mellan de stabila releaserna publiceras förhandsversioner (`-preview.N`), som NuGet inte ger den
 som använder stabila versioner. Versionen tas från git-taggen i båda repona.
