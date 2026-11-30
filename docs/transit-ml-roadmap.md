@@ -256,9 +256,19 @@ ordningen:
       transit, räknas. Planeter utanför periodområdet prövas mot bråkdelar av perioden.
       Kontrollerat transit för transit mot MAST-data: 10 av de 11 får tillbaka betyget (inte
       HD 108236 e, som har två hela transiter), och alla falsklarm förblir utan betyg.
-- [ ] Kör veckojobbet med version 6 och bekräfta
-- [ ] Injection–recovery-rapport: andel återfunna som funktion av djup och period, för BLS
-      ensamt och för BLS med vetting
+- [x] Veckojobbet med version 6 (2026-11-30):
+
+      | | `vetter-1` | `vetter-2` | + rena transiter, v5 | + justerat, v6 |
+      |---|---:|---:|---:|---:|
+      | ROC-AUC, kända planeter mot resten | 0,833 | 0,850 | 0,927 | **0,997** |
+      | Kända planeter med betyg (medel) | 92 (0,78) | 93 (0,86) | 83 (0,85) | **94 (0,86)** |
+      | Omatchade på 0,5 eller mer | 7 av 21 | 7 av 21 | 2 av 12 | **0 av 11** |
+      | Kända planeter utan betyg av regeln | – | – | 11 | **1** |
+
+      Matchningen hittar nu också HD 136352 c, TOI-700 c, TOI-2076 och en tredje planet kring
+      TOI-4010. Enda kända planeten som regeln lämnar utan betyg är HD 108236 e (två hela
+      transiter). Under 0,5 ligger fortfarande TOI-2109 b (0,39) och HD 213885 b (0,26).
+- Injection–recovery-rapporten flyttad till fas 5.
 
 **Senare (fas 5 eller när datamängden är större):** CNN på vyerna och stacking. Det kräver i
 CSharpNumerics konfigurerbart djup i `CNN1DClassifier`, Adam och batchträning i
@@ -268,10 +278,11 @@ sekvensmodellerna, parallellisering över prov i en batch och serialisering av n
 **Klart när:** `vetter-2` är minst lika bra som `vetter-1` på TOI:erna, har lägre Brier-poäng,
 och ger färre omatchade signaler på 0,5 eller mer i Transit Lab.
 
-**Utfall:** de två första målen är nådda, det tredje inte. Nästa steg för falsklarmen med få
-transiter: granska de sju signalerna (vyer per transit) för att se vad som skiljer dem från
-riktiga planeter med lika få transiter, innan nya features läggs till. Injection–recovery-
-rapporten står kvar.
+**Utfall (2026-11-30): klart.** `vetter-2` är lika bra på TOI:erna med lägre Brier-poäng, och
+inga omatchade signaler får 0,5 eller mer i Transit Lab. Det avgörande var inte nya features
+utan granskningen transit för transit: falsklarmen var hopkopplade händelser som en regel kan
+känna igen men som TOI-katalogen inte har exempel på. Injection–recovery-rapporten flyttas
+till fas 5.
 
 ### Fas 4: ML-betyg i Transit Lab
 
@@ -313,6 +324,10 @@ prövning av syntetiska falsklarm och features för transiter nära dataglapp.
 
 **[S] ExoPlanetService**
 
+- [ ] Injection–recovery-rapport: andel återfunna som funktion av djup och period, för BLS
+      ensamt och för BLS med vetting
+      (från fas 3), inklusive hur många injicerade planeter regeln om rena transiter lämnar
+      utan betyg
 - [ ] Nytt läge i veckojobbet: kör alla öppna TOI-kandidater (PC) med SPOC-data och spara bara
       en kompakt sammanfattning (kandidat, betyg, ephemeris) i en `candidates.json`. Inga
       fullständiga kurvor, så storleken håller sig i KB per stjärna.
