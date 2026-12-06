@@ -115,8 +115,8 @@ startsidan, och listan sorterar på betyg.
 
 - [ ] `TransitIndexEntry`: RA, Dec och avstånd, så att stjärnor utanför katalogen kan placeras.
       För katalogens stjärnor läggs `ra`, `dec` och `sy_dist` till i frågan mot `pscomppars` i
-      `TicLookup` (som i dag bara hämtar TIC-id). För TOI-kandidaterna i ML-fas 5 finns `ra`,
-      `dec` och `st_dist` i `toi`-tabellen som `ToiClient` redan läser
+      `TicLookup` (som i dag bara hämtar TIC-id). För TOI-kandidaterna i ML-fas 5 läggs `ra`,
+      `dec` och `st_dist` till i frågan mot `toi`-tabellen i `ToiClient`
 
 **Webb**
 
