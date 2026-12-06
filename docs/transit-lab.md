@@ -19,7 +19,7 @@ The analysis is precomputed and does not run in Azure:
 | Manual options | `only`: one star by name. `force`: analyse again even when nothing changed |
 | Stars | [`data/transit/targets.json`](../data/transit/targets.json), 94 known systems |
 | Catalogue | [`data/catalog.json.gz`](../data/catalog.json.gz), for star ids and known planets |
-| Output | `data/transit/<starId>.json` per star, plus `data/transit/index.json` |
+| Output | `data/transit/<starId>.json` per star, plus `data/transit/index.json` (every star, with its highest unmatched planet score, its interesting candidates and a short summary of each candidate for the app's list of all candidates) |
 | Delivery | A pull request from the branch `transit-results`, with a summary table |
 | Time | About 20–40 minutes for a run that analyses every star (most of it downloads); a few minutes when little changed |
 | Cost | Nothing: the repository is public, so Actions minutes are free; nothing runs in Azure |
@@ -179,6 +179,12 @@ by [`TransitAnalyzer`](../src/ExoplanetHunter.Transit/TransitAnalyzer.cs).
     version of the limits (90 %, 0.25 d, a margin around every other candidate) left 11 known
     planets unscored, mostly in compact multi-planet systems; these leave one (HD 108236 e, with
     two complete transits).
+
+    A candidate is **interesting** (`interesting` in the result) when it matches no known planet
+    and is no secondary eclipse, scores 0.7 or more and has at least 3 clean transits. The app
+    marks it with a gold "Interesting" badge on the card and in the lists, the list of all
+    candidates (`/transit/candidates`) can show only these, and the weekly summary lists them
+    first. It means "worth a closer look", not a discovery.
 
     The result records the model's name (`vettingModel`). When the model file changes, the next
     run scores every star again. A model file that no longer loads (for example after a

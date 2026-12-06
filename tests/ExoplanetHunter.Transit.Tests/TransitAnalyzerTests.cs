@@ -47,6 +47,50 @@ public sealed class TransitAnalyzerTests
     }
 
     [TestMethod]
+    public void IsInteresting_HighScoreUnmatchedWithCleanTransits()
+    {
+        var analyzer = new TransitAnalyzer();
+        var signal = Candidate(5.35) with { VettingScore = 0.92, TransitsObserved = 4, CleanTransits = 3 };
+
+        Assert.IsTrue(analyzer.IsInteresting(signal));
+        Assert.IsFalse(analyzer.IsInteresting(signal with { MatchedPlanet = "TOI-700 c" }));
+        Assert.IsFalse(analyzer.IsInteresting(signal with { SecondaryEclipseOf = "WASP-18 b" }));
+        Assert.IsFalse(analyzer.IsInteresting(signal with { VettingScore = 0.69 }));
+        Assert.IsFalse(analyzer.IsInteresting(signal with { VettingScore = null }));
+        Assert.IsFalse(analyzer.IsInteresting(signal with { CleanTransits = 2 }));
+    }
+
+    [TestMethod]
+    public void IndexEntry_SummarisesTheCandidates()
+    {
+        var result = new TransitResult
+        {
+            StarId = 7, StarName = "Test", TicId = 1, Mission = "TESS", Sectors = [1], Points = 1,
+            GeneratedAt = DateTimeOffset.UnixEpoch, VettingModel = "vetter-2",
+            LightCurve = new TimeSeries([], []), Periodogram = new TimeSeries([], []),
+            Candidates =
+            [
+                Candidate(3.123456789) with { MatchedPlanet = "Test b", VettingScore = 0.98 },
+                Candidate(1.5) with { SecondaryEclipseOf = "Test b", VettingScore = 0.02 },
+                Candidate(7.0) with { VettingScore = 0.81, CleanTransits = 3, TransitsObserved = 3, Interesting = true },
+                Candidate(9.0) with { VettingScore = null, TransitsObserved = 2 },
+            ],
+            KnownPlanets = [new KnownPlanetMatch("Test b", 3.12, MatchStatus.Found, 0)],
+        };
+
+        var entry = TransitIndexEntry.From(result);
+
+        Assert.AreEqual("vetter-2", entry.VettingModel);
+        Assert.AreEqual(0.81, entry.TopUnmatchedScore); // not the planet, not the secondary eclipse
+        Assert.AreEqual(1, entry.InterestingCandidates);
+        Assert.AreEqual(1, entry.KnownPlanetsFound);
+        Assert.HasCount(4, entry.CandidateList);
+        Assert.AreEqual(3.12346, entry.CandidateList[0].PeriodDays);
+        Assert.AreEqual(2, entry.CandidateList[2].Index);
+        Assert.IsTrue(entry.CandidateList[2].Interesting);
+    }
+
+    [TestMethod]
     public void HasSignal_CandidateWithoutDepthOrSnr_IsDropped()
     {
         Assert.IsTrue(TransitAnalyzer.HasSignal(Candidate(3)));

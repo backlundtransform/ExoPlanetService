@@ -127,8 +127,7 @@ var allResults = Directory.EnumerateFiles(outputDir, "*.json")
     .ToList();
 var index = allResults
     .OrderBy(r => r.StarName, StringComparer.OrdinalIgnoreCase)
-    .Select(r => new TransitIndexEntry(r.StarId, r.StarName, r.TicId, r.Sectors, r.Candidates.Count,
-        r.KnownPlanets.Count(k => k.Status is MatchStatus.Found or MatchStatus.FoundAtHarmonic), r.KnownPlanets.Count, r.GeneratedAt))
+    .Select(TransitIndexEntry.From)
     .ToArray();
 await File.WriteAllTextAsync(Path.Combine(outputDir, "index.json"), JsonSerializer.Serialize(index, json));
 
@@ -142,6 +141,7 @@ if (summaryPath is not null)
         $"Transit Lab run: {analysed} star(s) analysed, {skipped} unchanged (no new TESS sectors), {failures} failed.",
         "",
     };
+    summary.AddRange(InterestingSection(allResults));
     if (report.Count > 0)
         summary.AddRange(["| Star | Sectors | Known planets found | Candidates | Unmatched signals | Planet scores | Result |", "|---|---|---|---|---|---|---|", .. report]);
     if (vetter is not null)
@@ -150,6 +150,32 @@ if (summaryPath is not null)
 }
 
 return failures == targets.Length && targets.Length > 0 ? 1 : 0;
+
+// The candidates the app highlights, first in the summary so a reviewer sees them before merging.
+static IEnumerable<string> InterestingSection(IEnumerable<TransitResult> results)
+{
+    var interesting = results
+        .SelectMany(r => r.Candidates.Select((c, i) => (Result: r, Candidate: c, Index: i)))
+        .Where(x => x.Candidate.Interesting)
+        .OrderByDescending(x => x.Candidate.VettingScore)
+        .ToList();
+    yield return $"### Interesting candidates: {interesting.Count}";
+    yield return "";
+    if (interesting.Count == 0)
+    {
+        yield return "No unmatched signal scored 0.7 or more with enough clean transits.";
+        yield return "";
+        yield break;
+    }
+    yield return "Unmatched signals with a high planet score and enough clean transits. They are highlighted in the app; check them before merging.";
+    yield return "";
+    yield return "| Star | Candidate | Period (d) | Depth (ppm) | SNR | Clean transits | Planet score |";
+    yield return "|---|---|---|---|---|---|---|";
+    foreach (var (r, c, i) in interesting)
+        yield return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"| [{r.StarName}](https://exoplanethunter.com/astro3d/transit/{r.StarId}#candidate-{i + 1}) | {i + 1} | {c.PeriodDays:0.0000} | {c.DepthPpm:0} | {c.Snr:0.0} | {c.CleanTransits} of {c.TransitsObserved} | {c.VettingScore:0.00} |");
+    yield return "";
+}
 
 static string Scores(TransitResult result) =>
     string.Join(", ", result.Candidates.Select(c =>

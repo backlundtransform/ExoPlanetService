@@ -47,6 +47,12 @@ public sealed record TransitAnalysisOptions
     public bool RequireCleanTransits { get; init; } = true;
 
     /// <summary>
+    /// Planet score from which an unmatched signal counts as interesting
+    /// (<see cref="TransitCandidateResult.Interesting"/>): where the app already says "looks like a planet".
+    /// </summary>
+    public double InterestingScore { get; init; } = 0.7;
+
+    /// <summary>
     /// Period ratios at which a candidate still counts as a catalogue planet when no candidate has
     /// its period, in the order they are tried. BLS locks on to a fraction of the true period
     /// when only every second or third dip is a transit (seen for TOI-700 c and HD 136352 c at a
@@ -66,7 +72,7 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
     /// Bump when a change to the analysis (or to the Engines package) changes the results, so the
     /// next scheduled run re-analyses every star instead of keeping results it would reuse.
     /// </summary>
-    public const int Version = 6;
+    public const int Version = 7;
 
     private readonly TransitAnalysisOptions _options = options ?? new();
 
@@ -114,6 +120,7 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
         foreach (var match in known.Where(k => k.CandidateIndex is not null))
             candidateResults[match.CandidateIndex!.Value] = candidateResults[match.CandidateIndex.Value] with { MatchedPlanet = match.Name };
         candidateResults = MarkSecondaryEclipses(candidateResults);
+        candidateResults = candidateResults.Select(c => c with { Interesting = IsInteresting(c) }).ToList();
 
         var (displayTime, displayFlux, _) = Bin(processed.Time, processed.Flux, processed.FluxError, _options.DisplayBinMinutes / 1440.0);
 
@@ -134,6 +141,16 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
             KnownPlanets = known,
         };
     }
+
+    /// <summary>
+    /// True for a signal worth a closer look: no known planet and no secondary eclipse, a planet
+    /// score of at least <see cref="TransitAnalysisOptions.InterestingScore"/>, and enough clean
+    /// transits. The app highlights these; they are not discoveries.
+    /// </summary>
+    internal bool IsInteresting(TransitCandidateResult c) =>
+        c.MatchedPlanet is null && c.SecondaryEclipseOf is null &&
+        c.VettingScore >= _options.InterestingScore &&
+        (c.CleanTransits ?? 0) >= _options.MinTransitsToScore;
 
     /// <summary>
     /// False for a "candidate" without a dip: the search sometimes returns one with no depth or

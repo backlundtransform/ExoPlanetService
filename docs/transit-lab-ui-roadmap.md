@@ -46,22 +46,32 @@
 
 **CLI och data**
 
-- [ ] `TransitCandidateResult.Interesting` (bool) enligt definitionen ovan, beräknad i
-      `TransitAnalyzer`. `TransitAnalyzer.Version` höjs, så nästa körning räknar om allt.
-- [ ] `TransitIndexEntry`: `topUnmatchedScore`, `interestingCandidates`, `vettingModel`
-- [ ] Veckosammanfattningen listar intressanta kandidater överst, med länk till stjärnsidan
+- [x] `TransitCandidateResult.Interesting` (bool) enligt definitionen ovan, beräknad i
+      `TransitAnalyzer` (`TransitAnalysisOptions.InterestingScore = 0.7`).
+      `TransitAnalyzer.Version = 7`, så nästa körning räknar om allt.
+- [x] `TransitIndexEntry`: `topUnmatchedScore`, `interestingCandidates`, `vettingModel`, och
+      `candidateList` med en kort sammanfattning av varje kandidat (`TransitIndexEntry.From`).
+      Kandidatlistan ligger i `index.json` i stället för i en egen fil: refresh-tjänsten i API:t
+      hämtar bara indexet och stjärnfilerna, så en ny fil skulle kräva ändringar i API:t och en
+      deploy. Med ~140 kandidater blir indexet ~30 kB; i ML-fas 5 (tusentals TOI-kandidater)
+      får den brytas ut
+- [x] Veckosammanfattningen listar intressanta kandidater överst, med länk till kortet på sajten
 
 **Webb**
 
-- [ ] Listan: kolumn för högsta betyg med samma stapel som på kortet, sortering på varje kolumn,
-      sökning på stjärnnamn, filter "bara intressanta"
-- [ ] Märke ("Intressant") på raden och på kandidatkortet, med en förklaring vad det betyder och
-      inte betyder (inte en upptäckt, behöver uppföljning)
-- [ ] Ny vy `/transit/candidates`: alla kandidater från alla stjärnor i en tabell (stjärna,
-      period, djup, SNR, betyg, rena transiter, status), sorterbar och filtrerbar. Det är den vy
-      som blir viktig i fas 5, när listan växer till tusentals TOI-kandidater
-- [ ] Stjärnsidan: kandidatkorten sorteras med intressanta först. Knappar för att hoppa mellan
-      kandidater med pilar
+- [x] Listan: kolumn för högsta betyg med samma stapel som på kortet, sortering på varje kolumn,
+      sökning på stjärnnamn, filter "bara intressanta", flikar Stjärnor / Alla kandidater
+- [x] Märke ("Intressant", guldton `--interesting`) på raden och på kandidatkortet, med en
+      förklaring vad det betyder och inte betyder
+- [x] Ny vy `/transit/candidates`: alla kandidater från alla stjärnor i en tabell (stjärna,
+      period, djup, varaktighet, SNR, rena transiter, betyg, identitet), sorterbar och filtrerbar
+      på status och "bara intressanta". Länkar går till kortet (`/transit/:id#candidate-n`)
+- [x] Stjärnsidan: snabbnavigering till varje kandidat (period, betyg, ★ för intressanta) och
+      ankare per kort. Korten sorteras **inte** om: numreringen och färgerna hör ihop med
+      markeringarna i ljuskurvan och periodogrammet
+- [x] Statustexten för `found-at-harmonic` säger "multipel eller bråkdel" (matchningen gäller
+      2–5 och 1/2–1/5 sedan version 5); bara engelska och svenska är uppdaterade
+- [ ] Veckokörning med version 7, och deploy av webben
 
 **Klart när:** en besökare hittar de högst betygsatta omatchade signalerna med ett klick från
 startsidan, och listan sorterar på betyg.

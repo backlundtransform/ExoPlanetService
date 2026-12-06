@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ApiError, fetchTransit } from '../api'
 import type { KnownPlanetStatus, TransitCandidate, TransitResult } from '../types'
 import { Chart, type ChartMarker } from './Chart'
+import { InterestingBadge, VettingBadge } from './Score'
 
 /** Candidate colours: the first three categorical slots, validated together on the app's dark surface. */
 const CANDIDATE_COLORS = ['#3987e5', '#d95926', '#199e70']
@@ -59,8 +60,14 @@ export default function TransitPage() {
 
 function TransitReport({ result }: { result: TransitResult }) {
   const { t, i18n } = useTranslation()
+  const { hash } = useLocation()
   const number = (value: number, digits = 0) =>
     value.toLocaleString(i18n.language, { maximumFractionDigits: digits, minimumFractionDigits: digits })
+
+  // A link such as /transit/12#candidate-2 (from the list of all candidates) opens at that card.
+  useEffect(() => {
+    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' })
+  }, [hash, result])
 
   // Predicted transit times of each candidate, as short ticks under the light curve.
   const transitTicks = useMemo<ChartMarker[]>(() => {
@@ -168,6 +175,18 @@ function TransitReport({ result }: { result: TransitResult }) {
         {result.vettingModel && result.candidates.some((c) => c.vettingScore != null || c.transitsObserved != null) && (
           <p className="muted small">{t('transit.vetting_note', { model: result.vettingModel })}</p>
         )}
+        {result.candidates.length > 1 && (
+          <nav className="candidate-jump" aria-label={t('transit.jump_to')}>
+            {result.candidates.map((c, i) => (
+              <a key={i} href={`#candidate-${i + 1}`} className={`candidate-jump__item${c.interesting ? ' candidate-jump__item--interesting' : ''}`}>
+                <span className="legend__swatch" style={{ background: CANDIDATE_COLORS[i % 3] }} />
+                {i + 1} · {number(c.periodDays, 2)} {t('app.planet_days')}
+                {c.vettingScore != null && !c.secondaryEclipseOf && <> · {number(c.vettingScore, 2)}</>}
+                {c.interesting && <span aria-label={t('transit.interesting')}> ★</span>}
+              </a>
+            ))}
+          </nav>
+        )}
         <div className="candidates">
           {result.candidates.map((c, i) => (
             <CandidateCard key={i} index={i} candidate={c} number={number} />
@@ -193,10 +212,12 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
       : t('transit.unknown_signal')
 
   return (
-    <article className="candidate-card" style={{ borderTopColor: color }}>
+    <article id={`candidate-${index + 1}`} className={`candidate-card${c.interesting ? ' candidate-card--interesting' : ''}`}
+      style={{ borderTopColor: color }}>
       <h3>
         <span className="legend__swatch" style={{ background: color }} /> {t('transit.candidate_n', { n: index + 1 })}
         <span className="candidate-card__identity">{identity}</span>
+        {c.interesting && <InterestingBadge />}
       </h3>
       <Chart
         ariaLabel={t('transit.folded', { n: index + 1 })}
@@ -219,7 +240,8 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
           <tr><th>{t('transit.first_transit')}</th><td>BTJD {number(c.epochBtjd, 3)}</td></tr>
         </tbody>
       </table>
-      {c.vettingScore != null && !c.secondaryEclipseOf && <VettingBadge score={c.vettingScore} number={number} />}
+      {c.vettingScore != null && !c.secondaryEclipseOf && <VettingBadge score={c.vettingScore} />}
+      {c.interesting && <p className="interesting-note">{t('transit.interesting_help')}</p>}
       {c.vettingScore == null && c.transitsObserved != null && !c.secondaryEclipseOf && (
         <p className="vetting-badge">
           <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}
@@ -237,23 +259,3 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
   )
 }
 
-/**
- * The vetting model's planet score, with a bar from 0 to 1. Thresholds: 0.7 and above "looks like
- * a planet", below 0.4 "looks like a false positive", in between "uncertain". The badge stays
- * neutral in colour: the candidate colours already mean "which candidate".
- */
-function VettingBadge({ score, number }: { score: number; number: (v: number, d?: number) => string }) {
-  const { t } = useTranslation()
-  const level = score >= 0.7 ? 'likely' : score >= 0.4 ? 'uncertain' : 'unlikely'
-  return (
-    <div className="vetting-badge">
-      <p>
-        <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}
-        <strong>{number(score, 2)}</strong> · {t(`transit.vetting_${level}`)}
-      </p>
-      <span className="vetting-badge__meter" aria-hidden="true">
-        <span style={{ width: `${Math.round(score * 100)}%` }} />
-      </span>
-    </div>
-  )
-}
