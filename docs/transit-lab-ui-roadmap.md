@@ -1,0 +1,163 @@
+# Roadmap: Transit Lab UI
+
+> Status 2026-12-06: plan. ML-vettingen ([transit-ml-roadmap.md](transit-ml-roadmap.md)) är klar
+> till och med fas 4, och varje kandidat har ett kalibrerat planetbetyg. Gränssnittet visar det
+> bara på kandidatkorten. Den här planen gör Transit Lab lättare att utforska: intressanta
+> kandidater lyfts fram, stjärnkartan blir en ingång, graferna går att zooma och datan går att
+> exportera.
+>
+> Allt berör **ExoPlanetService**: CLI:t som skriver resultaten (`src/ExoplanetHunter.Transit*`)
+> och webben (`web/`). Inget kostar något i Azure: resultaten räknas fortfarande i GitHub Actions
+> och serveras som statiska JSON-filer.
+
+## Utgångsläge
+
+| Del | I dag | Brist |
+|---|---|---|
+| Lista (`/transit`) | Tabell: stjärna, hittade/kända planeter, antal kandidater, sektorer | Inga betyg, ingen sortering eller filtrering, inget som lyfter fram en intressant signal |
+| Stjärnsida (`/transit/:id`) | Ljuskurva, periodogram, kandidatkort med vikt kurva och betyg | Graferna går inte att zooma. Ljuskurvan har 30-minutersintervall (~1 100 punkter) och den vikta kurvan 200 punkter, så en transit på 2 h syns som 4 punkter |
+| Stjärnkarta (`/`) | 3D-karta över katalogens stjärnor (`StarMap`), sökning, filter för beboeliga zoner | Visar inte vilka stjärnor som har Transit Lab-resultat |
+| Export | Ingen i gränssnittet. `/api/v2/Transits/{id}` ger rå JSON | Ingen CSV, inget sätt att få med sig en graf eller en efemeris |
+| Data (`index.json`) | Antal kandidater och hittade planeter per stjärna | Inga betyg, inga koordinater utöver katalogens |
+
+## Designval
+
+- **"Intressant" definieras en gång, i CLI:t**, och sparas i resultatet. Då visar listan, kartan
+  och stjärnsidan samma sak, och regeln går att ändra utan att röra webben. Förslag: en omatchad
+  signal (inte en känd planet, inte en sekundärförmörkelse) med betyg på 0,7 eller mer och minst
+  3 rena transiter. 0,7 är gränsen där kortet redan säger "liknar en planet".
+- **Indexet får det listan och kartan behöver**: högsta betyg bland omatchade signaler, antal
+  intressanta kandidater, och stjärnans RA, Dec och avstånd från TIC. Med koordinaterna i indexet
+  kan kartan visa stjärnor som inte finns i katalogen, vilket behövs när fas 5 lägger till öppna
+  TOI-kandidater.
+- **Zoom kräver data med högre upplösning.** Varje kandidat får utsnitt runt sina transiter med
+  10-minutersintervall (±3 varaktigheter, högst 20 transiter per kandidat), ungefär 5–15 kB extra
+  per stjärna. Ljuskurvan i sin helhet behåller 30-minutersintervallen.
+- **Diagramkomponenten (`Chart.tsx`) byggs ut i stället för att bytas ut.** Den är liten (220
+  rader SVG), har redan hårkors och verktygstips, och ett diagrambibliotek skulle bli större än
+  hela Transit Lab-koden. Zoom och panorering är några hundra rader.
+- **Export görs i webbläsaren** från den JSON som redan är hämtad, utan nya API-anrop. I
+  Android-appen (Capacitor) laddar en `<a download>` inte ner filer, så där används
+  `@capacitor/filesystem` och `@capacitor/share`.
+- **Nya texter på engelska och svenska.** Övriga 14 språk faller tillbaka på engelska tills de
+  översätts.
+
+## Fas 1: Intressanta kandidater
+
+**CLI och data**
+
+- [ ] `TransitCandidateResult.Interesting` (bool) enligt definitionen ovan, beräknad i
+      `TransitAnalyzer`. `TransitAnalyzer.Version` höjs, så nästa körning räknar om allt.
+- [ ] `TransitIndexEntry`: `topUnmatchedScore`, `interestingCandidates`, `vettingModel`
+- [ ] Veckosammanfattningen listar intressanta kandidater överst, med länk till stjärnsidan
+
+**Webb**
+
+- [ ] Listan: kolumn för högsta betyg med samma stapel som på kortet, sortering på varje kolumn,
+      sökning på stjärnnamn, filter "bara intressanta"
+- [ ] Märke ("Intressant") på raden och på kandidatkortet, med en förklaring vad det betyder och
+      inte betyder (inte en upptäckt, behöver uppföljning)
+- [ ] Ny vy `/transit/candidates`: alla kandidater från alla stjärnor i en tabell (stjärna,
+      period, djup, SNR, betyg, rena transiter, status), sorterbar och filtrerbar. Det är den vy
+      som blir viktig i fas 5, när listan växer till tusentals TOI-kandidater
+- [ ] Stjärnsidan: kandidatkorten sorteras med intressanta först. Knappar för att hoppa mellan
+      kandidater med pilar
+
+**Klart när:** en besökare hittar de högst betygsatta omatchade signalerna med ett klick från
+startsidan, och listan sorterar på betyg.
+
+## Fas 2: Zoombara grafer
+
+**CLI och data**
+
+- [ ] `TransitCandidateResult.Transits`: utsnitt runt varje transit i 10-minutersintervall
+      (±3 varaktigheter, högst 20 transiter), med transitens tid, antal punkter och om den räknas
+      som ren (`CleanTransits`)
+
+**Webb (`Chart.tsx`)**
+
+- [ ] Zoom med mushjul och nyp, panorering med dra, dubbelklick återställer. Bara x-axeln zoomas;
+      y-axeln skalas om till det synliga
+- [ ] Markera ett intervall (brush) för att zooma till det
+- [ ] Knapparna "Återställ" och "+/−" för den som inte har mus eller pekskärm, och tangentbord
+      (pilar, +/−) för tillgänglighet
+- [ ] Ljuskurvan: klick på en transitmarkering zoomar till den transiten
+- [ ] Periodogrammet: zoom runt en topp, med perioden i verktygstipset
+
+**Webb (stjärnsidan)**
+
+- [ ] Kandidatkortet får vyn "Transit för transit": en liten graf per transit från utsnitten,
+      med rena och ej rena transiter åtskilda. Det är samma vy som granskningen i fas 3 av
+      ML-roadmapen gjordes med, nu i gränssnittet
+- [ ] Udda och jämna transiter ovanpå varandra i den vikta kurvan
+
+**Klart när:** man kan zooma in på en enskild transit och se dess punkter, på dator och mobil.
+
+## Fas 3: Export
+
+- [ ] Knappen "Exportera" på stjärnsidan:
+  - CSV: ljuskurva (tid, flöde), vikt kurva per kandidat, periodogram, kandidattabell
+  - JSON: hela resultatet, som `/api/v2/Transits/{id}`
+- [ ] Kandidattabellen i fas 1 exporteras som CSV med de filter som är valda
+- [ ] Graf som PNG eller SVG från diagrammets meny (SVG:n finns redan, PNG via canvas)
+- [ ] "Kopiera efemeris": period, epok (BTJD och BJD), varaktighet, djup, som text att klistra
+      in i andra verktyg
+- [ ] Länkar till ExoFOP och MAST för stjärnan (TIC-id finns i resultatet)
+- [ ] Android: export via `@capacitor/filesystem` och delningsdialogen
+- [ ] CSV-filerna får en rubrikrad med källa, modell, analysversion och datum, så att en
+      exporterad fil går att spåra
+
+**Klart när:** allt som visas i en graf går att ladda ner som CSV, och det fungerar i appen.
+
+## Fas 4: Stjärnkartan i Transit Lab
+
+**CLI och data**
+
+- [ ] `TransitIndexEntry`: RA, Dec och avstånd, så att stjärnor utanför katalogen kan placeras.
+      För katalogens stjärnor läggs `ra`, `dec` och `sy_dist` till i frågan mot `pscomppars` i
+      `TicLookup` (som i dag bara hämtar TIC-id). För TOI-kandidaterna i ML-fas 5 finns `ra`,
+      `dec` och `st_dist` i `toi`-tabellen som `ToiClient` redan läser
+
+**Webb**
+
+- [ ] Stjärnkartan: lagret "Transit Lab" (filter i sidopanelen) markerar stjärnor med resultat.
+      Stjärnor med intressanta kandidater får en egen färg och en pulserande ring. Klick öppnar
+      Transit Lab-sidan direkt
+- [ ] `/transit` får kartan som alternativ till listan (växla mellan "Karta" och "Lista"), med
+      samma filter. Kartan återanvänder `StarMap` med en ny prop för markerade stjärnor och deras
+      färg
+- [ ] Stjärnsidan i Transit Lab: knappen "Visa på kartan" flyger dit på kartan
+- [ ] Systemvyn (`/star/:id`) visar redan om Transit Lab har en analys; den får också högsta
+      betyget
+- [ ] Prestanda: kartan klarar dagens ~6 500 stjärnor. Med tusentals TOI-stjärnor i fas 5 kan
+      punkterna behöva ritas som ett enda `Points`-objekt i stället för ett objekt per stjärna
+
+**Klart när:** från startsidans karta syns vilka stjärnor Transit Lab har sökt igenom, och vilka
+som har intressanta kandidater.
+
+## Fas 5: Helhet och finish
+
+- [ ] Gemensam layout för Transit Lab-sidorna: rubrik, flikar (Karta, Lista, Kandidater, Om)
+- [ ] Sidan "Om Transit Lab": hur sökningen och betyget fungerar, begränsningar, länk till
+      metodbeskrivningen, och utfallet från ML-roadmapen (ROC-AUC, kalibrering)
+- [ ] Djuplänkar: zoomläge och vald kandidat i URL:en, så att en vy går att dela
+- [ ] Laddningstillstånd och tomma tillstånd, kontroll i mobil och mörkt läge
+- [ ] Översättning av de nya texterna till övriga språk
+
+## Ordning och beroenden
+
+```
+Fas 1 (intressanta kandidater) ─┬─→ Fas 4 (karta: behöver betygen i indexet)
+                                └─→ ML fas 5 (alla TOI-kandidater: behöver kandidatvyn)
+Fas 2 (zoom) ─→ Fas 3 (export: exporterar det graferna visar, inklusive utsnitten)
+Fas 5 (finish) sist
+```
+
+Fas 1 först: den är minst, ger mest och lägger grunden för kartan. Fas 2 och 3 är oberoende av
+fas 1 och kan göras parallellt. Fas 4 blir mer värdefull efter ML-roadmapens fas 5, när
+kandidaterna inte längre bara finns kring kända planetsystem. Bara 0 av 11 omatchade signaler
+ligger i dag på 0,5 eller mer, så "intressant" kommer att vara tomt bland dagens 94 stjärnor tills
+TOI-kandidaterna är med.
+
+Varje fas kräver en deploy av webben (Kudu zip). Ändringar i resultatfilerna når sajten utan
+deploy via `TransitRefreshService`, men nya fält syns först när webben som läser dem är deployad.
