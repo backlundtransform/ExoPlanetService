@@ -9,6 +9,8 @@
   --accent-strong: #1f6feb;
   --habitable: #2ea043;
   --danger: #f85149;
+  /* Highlight for interesting candidates: apart from the three candidate colours and the accent. */
+  --interesting: #d29922;
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;

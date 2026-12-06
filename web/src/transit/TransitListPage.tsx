@@ -1,14 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { fetchTransitIndex } from '../api'
 import type { TransitIndexEntry } from '../types'
+import { InterestingBadge, ScoreCell, SortableHeader } from './Score'
+import { useSorted, type Column } from './useTable'
 
 /** /transit — stars with a precomputed TESS transit search. */
 export default function TransitListPage() {
   const { t } = useTranslation()
   const [entries, setEntries] = useState<TransitIndexEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [interestingOnly, setInterestingOnly] = useState(false)
+  const deferredQuery = useDeferredValue(query)
 
   useEffect(() => {
     document.title = 'Transit Lab · Exoplanet Hunter'
@@ -19,37 +24,78 @@ export default function TransitListPage() {
     return () => controller.abort()
   }, [])
 
+  const columns = useMemo<Column<TransitIndexEntry>[]>(() => [
+    { key: 'star', label: t('transit.star'), sortValue: (e) => e.starName },
+    { key: 'found', label: t('transit.found_of_known'), sortValue: (e) => e.knownPlanetsFound, firstDirection: 'desc', numeric: true },
+    { key: 'candidates', label: t('transit.candidates'), sortValue: (e) => e.candidates, firstDirection: 'desc', numeric: true },
+    { key: 'score', label: t('transit.top_score'), sortValue: (e) => e.topUnmatchedScore, firstDirection: 'desc', numeric: true },
+    { key: 'sectors', label: t('transit.sectors'), sortValue: (e) => e.sectors.length, firstDirection: 'desc' },
+  ], [t])
+
+  const filtered = useMemo(() => {
+    const q = deferredQuery.trim().toLowerCase()
+    return (entries ?? [])
+      .filter((e) => !q || e.starName.toLowerCase().includes(q))
+      .filter((e) => !interestingOnly || (e.interestingCandidates ?? 0) > 0)
+  }, [entries, deferredQuery, interestingOnly])
+
+  const { sorted, sort, choose } = useSorted(filtered, columns, { key: 'star', direction: 'asc' })
+  const interestingStars = entries?.filter((e) => (e.interestingCandidates ?? 0) > 0).length ?? 0
+
   return (
     <div className="transit-page">
       <header className="transit-page__header">
         <Link to="/">← {t('app.back_to_map')}</Link>
         <h1>{t('transit.title')}</h1>
         <p className="muted">{t('transit.intro')}</p>
+        <nav className="transit-tabs" aria-label={t('transit.title')}>
+          <span className="transit-tabs__tab transit-tabs__tab--active" aria-current="page">{t('transit.stars')}</span>
+          <Link className="transit-tabs__tab" to="/transit/candidates">{t('transit.all_candidates')}</Link>
+        </nav>
       </header>
 
       {error && <p className="error">{t('app.error', { message: error })}</p>}
       {!entries && !error && <p className="muted">{t('app.loading')}</p>}
       {entries && (
-        <table className="transit-index">
-          <thead>
-            <tr>
-              <th>{t('transit.star')}</th>
-              <th>{t('transit.found_of_known')}</th>
-              <th>{t('transit.candidates')}</th>
-              <th>{t('transit.sectors')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e) => (
-              <tr key={e.starId}>
-                <td><Link to={`/transit/${e.starId}`}>{e.starName}</Link></td>
-                <td>{e.knownPlanetsFound} / {e.knownPlanets}</td>
-                <td>{e.candidates}</td>
-                <td>{e.sectors.join(', ')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <div className="transit-filters">
+            <input type="search" className="sidebar__search" placeholder={t('transit.search_star')} value={query}
+              onChange={(e) => setQuery(e.target.value)} aria-label={t('transit.search_star')} />
+            <label className="sidebar__filter">
+              <input type="checkbox" checked={interestingOnly} onChange={(e) => setInterestingOnly(e.target.checked)} />
+              {t('transit.only_interesting_stars', { count: interestingStars })}
+            </label>
+          </div>
+
+          {interestingOnly && interestingStars === 0 ? (
+            <p className="muted">{t('transit.none_interesting')}</p>
+          ) : sorted.length === 0 ? (
+            <p className="muted">{t('transit.no_match')}</p>
+          ) : (
+            <div className="table-scroll">
+              <table className="transit-index">
+                <thead>
+                  <SortableHeader columns={columns} sort={sort} onSort={choose} />
+                </thead>
+                <tbody>
+                  {sorted.map((e) => (
+                    <tr key={e.starId} className={(e.interestingCandidates ?? 0) > 0 ? 'row--interesting' : undefined}>
+                      <td>
+                        <Link to={`/transit/${e.starId}`}>{e.starName}</Link>
+                        {(e.interestingCandidates ?? 0) > 0 && <> <InterestingBadge /></>}
+                      </td>
+                      <td className="numeric">{e.knownPlanetsFound} / {e.knownPlanets}</td>
+                      <td className="numeric">{e.candidates}</td>
+                      <td className="numeric"><ScoreCell score={e.topUnmatchedScore} /></td>
+                      <td>{e.sectors.join(', ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="muted small">{t('transit.top_score_help')}</p>
+        </>
       )}
     </div>
   )

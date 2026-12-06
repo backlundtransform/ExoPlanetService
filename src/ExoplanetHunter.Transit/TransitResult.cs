@@ -87,6 +87,13 @@ public sealed record TransitCandidateResult
     /// transits: the planet passing behind its star (secondary eclipse), not another planet.
     /// </summary>
     public string? SecondaryEclipseOf { get; init; }
+
+    /// <summary>
+    /// An unmatched signal with a high planet score and enough clean transits, which the app
+    /// highlights (<see cref="TransitAnalyzer"/>, <see cref="TransitAnalysisOptions.InterestingScore"/>).
+    /// Not a discovery: a real planet needs follow-up observations.
+    /// </summary>
+    public bool Interesting { get; init; }
 }
 
 public sealed record KnownPlanetMatch(string Name, double? PeriodDays, string Status, int? CandidateIndex);
@@ -102,6 +109,39 @@ public static class MatchStatus
     public const string NoPeriod = "no-period";
 }
 
-/// <summary>Item of /api/v2/Transits: one analysed star.</summary>
+/// <summary>Item of /api/v2/Transits: one analysed star, with a summary of its candidates.</summary>
 public sealed record TransitIndexEntry(int StarId, string StarName, long TicId, IReadOnlyList<int> Sectors,
-    int Candidates, int KnownPlanetsFound, int KnownPlanets, DateTimeOffset GeneratedAt);
+    int Candidates, int KnownPlanetsFound, int KnownPlanets, DateTimeOffset GeneratedAt)
+{
+    /// <summary>Vetting model that scored the candidates, or null.</summary>
+    public string? VettingModel { get; init; }
+
+    /// <summary>Highest planet score among the unmatched signals (no known planet, no secondary eclipse), or null.</summary>
+    public double? TopUnmatchedScore { get; init; }
+
+    /// <summary>Candidates with <see cref="TransitCandidateResult.Interesting"/>.</summary>
+    public int InterestingCandidates { get; init; }
+
+    /// <summary>Every candidate in short, for the app's list of all candidates.</summary>
+    public IReadOnlyList<CandidateSummary> CandidateList { get; init; } = [];
+
+    /// <summary>The index entry of one result.</summary>
+    public static TransitIndexEntry From(TransitResult r)
+    {
+        var unmatched = r.Candidates.Where(c => c.MatchedPlanet is null && c.SecondaryEclipseOf is null && c.VettingScore is not null);
+        return new TransitIndexEntry(r.StarId, r.StarName, r.TicId, r.Sectors, r.Candidates.Count,
+            r.KnownPlanets.Count(k => k.Status is MatchStatus.Found or MatchStatus.FoundAtHarmonic), r.KnownPlanets.Count, r.GeneratedAt)
+        {
+            VettingModel = r.VettingModel,
+            TopUnmatchedScore = unmatched.Select(c => c.VettingScore).Max(),
+            InterestingCandidates = r.Candidates.Count(c => c.Interesting),
+            CandidateList = r.Candidates.Select((c, i) => new CandidateSummary(
+                i, Math.Round(c.PeriodDays, 5), Math.Round(c.DepthPpm), Math.Round(c.DurationHours, 2), Math.Round(c.Snr, 1),
+                c.VettingScore, c.TransitsObserved, c.CleanTransits, c.MatchedPlanet, c.SecondaryEclipseOf, c.Interesting)).ToArray(),
+        };
+    }
+}
+
+/// <summary>One candidate in <see cref="TransitIndexEntry.CandidateList"/>; <paramref name="Index"/> is its place in the star's result.</summary>
+public sealed record CandidateSummary(int Index, double PeriodDays, double DepthPpm, double DurationHours, double Snr,
+    double? VettingScore, int? TransitsObserved, int? CleanTransits, string? MatchedPlanet, string? SecondaryEclipseOf, bool Interesting);

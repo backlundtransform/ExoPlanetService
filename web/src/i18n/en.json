@@ -47,7 +47,7 @@
     "no_known_planets": "No catalogue planets.",
     "status": {
       "found": "found",
-      "found-at-harmonic": "found at twice or half the period",
+      "found-at-harmonic": "found at a multiple or fraction of the period",
       "not-found": "not found",
       "out-of-range": "period too long for this data",
       "no-period": "period unknown"
@@ -80,6 +80,33 @@
     "vetting_unlikely": "looks like a false positive",
     "vetting_note": "Planet score ({{model}}): a machine-learning estimate, from 0 to 1, of how much a signal looks like a planet rather than an eclipsing binary, stellar activity or an instrument effect. It learned from about 2,300 TESS candidates that astronomers have checked. A high score is not a discovery: a real planet needs follow-up observations.",
     "vetting_too_few": "too few transits in the data ({{count}}) to judge",
-    "vetting_unclean": "too few clean transits to judge: {{clean}} of {{count}} are fully covered and away from gaps and other signals"
+    "vetting_unclean": "too few clean transits to judge: {{clean}} of {{count}} are fully covered and away from gaps and other signals",
+    "stars": "Stars",
+    "all_candidates": "All candidates",
+    "all_candidates_intro": "Every signal the search found, from every star. Sort on the planet score to see the strongest; unmatched signals are the ones no known planet explains.",
+    "search_star": "Search stars",
+    "top_score": "Top unmatched score",
+    "top_score_help": "Top unmatched score: the highest planet score among the star's signals that match no known planet and are not a secondary eclipse.",
+    "only_interesting_stars": "Only stars with interesting candidates ({{count}})",
+    "only_interesting": "Only interesting candidates ({{count}})",
+    "interesting": "Interesting",
+    "interesting_help": "Interesting: a signal that matches no known planet, with a planet score of 0.7 or more and at least 3 clean transits. Worth a closer look, but not a discovery: a real planet needs follow-up observations.",
+    "none_interesting": "No candidate is highlighted right now. On the well-studied stars searched so far, every signal with a high planet score is a known planet.",
+    "no_match": "No candidates match the filters.",
+    "n_rows": "{{count}} candidates",
+    "status_filter": "Show",
+    "status_all": "All",
+    "status_unmatched": "Unmatched signals",
+    "status_known": "Known planets",
+    "status_secondary": "Secondary eclipses",
+    "period_short": "Period (d)",
+    "depth_short": "Depth (ppm)",
+    "duration_short": "Duration (h)",
+    "clean_transits": "Clean transits",
+    "clean_of": "{{clean}} of {{count}}",
+    "identity": "Identity",
+    "secondary_short": "secondary eclipse of {{planet}}",
+    "unmatched_short": "no known planet",
+    "jump_to": "Go to candidate"
   }
 }

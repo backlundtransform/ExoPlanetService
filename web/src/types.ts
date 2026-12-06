@@ -79,6 +79,27 @@ export interface TransitIndexEntry {
   knownPlanetsFound: number
   knownPlanets: number
   generatedAt: string
+  /** Absent in results written before these fields existed. */
+  vettingModel?: string | null
+  /** Highest planet score among signals that match no known planet and are no secondary eclipse. */
+  topUnmatchedScore?: number | null
+  interestingCandidates?: number
+  candidateList?: CandidateSummary[]
+}
+
+/** One candidate in short, in the index: index is its place in the star's result. */
+export interface CandidateSummary {
+  index: number
+  periodDays: number
+  depthPpm: number
+  durationHours: number
+  snr: number
+  vettingScore: number | null
+  transitsObserved: number | null
+  cleanTransits: number | null
+  matchedPlanet: string | null
+  secondaryEclipseOf: string | null
+  interesting: boolean
 }
 
 /** Two equally long arrays, e.g. time and flux, or period and power. */
@@ -108,6 +129,8 @@ export interface TransitCandidate {
   folded: Series
   matchedPlanet: string | null
   secondaryEclipseOf: string | null
+  /** Unmatched, planet score ≥ 0.7 and enough clean transits: highlighted, not a discovery. */
+  interesting?: boolean
 }
 
 export type KnownPlanetStatus = 'found' | 'found-at-harmonic' | 'not-found' | 'out-of-range' | 'no-period'
