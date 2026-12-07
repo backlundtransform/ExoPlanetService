@@ -107,6 +107,26 @@
     "identity": "Identity",
     "secondary_short": "secondary eclipse of {{planet}}",
     "unmatched_short": "no known planet",
-    "jump_to": "Go to candidate"
+    "jump_to": "Go to candidate",
+    "zoom_help": "Drag across a chart to zoom in, or use Ctrl + scroll (pinch on a phone); click a tick to zoom to that transit, double-click to show everything.",
+    "zoom_transit": "Zoom to transit {{n}} of candidate {{candidate}}",
+    "transits_title": "Transit by transit ({{count}})",
+    "transits_help": "Each transit on its own in 10-minute bins, three durations either side, on one brightness scale; the shaded band is the transit. Faded transits are not clean: partly covered, near a gap or beside another signal. Click a transit to see it larger.",
+    "transit_n": "Transit {{n}}",
+    "not_clean": "not clean",
+    "hours_axis": "Hours from mid-transit",
+    "odd_even_title": "Odd and even transits",
+    "odd_even_help": "A planet gives the same depth in both; an eclipsing binary at twice the period gives two different depths.",
+    "odd": "Odd",
+    "even": "Even",
+    "binned": "median"
+  },
+  "chart": {
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out",
+    "pan_left": "Move left",
+    "pan_right": "Move right",
+    "reset": "Show all",
+    "keys": "Drag to zoom in. Plus and minus zoom, arrow keys move, Escape shows all."
   }
 }

@@ -72,7 +72,7 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
     /// Bump when a change to the analysis (or to the Engines package) changes the results, so the
     /// next scheduled run re-analyses every star instead of keeping results it would reuse.
     /// </summary>
-    public const int Version = 7;
+    public const int Version = 8;
 
     private readonly TransitAnalysisOptions _options = options ?? new();
 
@@ -120,7 +120,14 @@ public sealed class TransitAnalyzer(TransitAnalysisOptions? options = null, Cand
         foreach (var match in known.Where(k => k.CandidateIndex is not null))
             candidateResults[match.CandidateIndex!.Value] = candidateResults[match.CandidateIndex.Value] with { MatchedPlanet = match.Name };
         candidateResults = MarkSecondaryEclipses(candidateResults);
-        candidateResults = candidateResults.Select(c => c with { Interesting = IsInteresting(c) }).ToList();
+        candidateResults = candidateResults
+            .Select((c, i) => c with
+            {
+                Interesting = IsInteresting(c),
+                Transits = TransitCutouts.Build(processed, unbinned.Time, ToEphemeris(candidates[i]),
+                    candidates.Where((_, j) => j != i).Select(ToEphemeris), c.EpochBtjd),
+            })
+            .ToList();
 
         var (displayTime, displayFlux, _) = Bin(processed.Time, processed.Flux, processed.FluxError, _options.DisplayBinMinutes / 1440.0);
 

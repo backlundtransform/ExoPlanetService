@@ -5,6 +5,7 @@ import { ApiError, fetchTransit } from '../api'
 import type { KnownPlanetStatus, TransitCandidate, TransitResult } from '../types'
 import { Chart, type ChartMarker } from './Chart'
 import { InterestingBadge, VettingBadge } from './Score'
+import { TransitByTransit } from './TransitByTransit'
 
 /** Candidate colours: the first three categorical slots, validated together on the app's dark surface. */
 const CANDIDATE_COLORS = ['#3987e5', '#d95926', '#199e70']
@@ -69,18 +70,25 @@ function TransitReport({ result }: { result: TransitResult }) {
     if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' })
   }, [hash, result])
 
-  // Predicted transit times of each candidate, as short ticks under the light curve.
+  // Predicted transit times of each candidate, as short ticks under the light curve. Clicking one
+  // zooms to that transit: three durations either side, at least 6 hours.
   const transitTicks = useMemo<ChartMarker[]>(() => {
     const times = result.lightCurve.x
     if (times.length === 0) return []
     const [start, end] = [times[0], times[times.length - 1]]
     return result.candidates.flatMap((c, i) => {
       const ticks: ChartMarker[] = []
-      for (let time = c.epochBtjd; time <= end && c.periodDays > 0; time += c.periodDays)
-        if (time >= start) ticks.push({ x: time, color: CANDIDATE_COLORS[i % 3], tick: true })
+      const half = Math.max((3 * c.durationHours) / 24, 0.25)
+      let n = 1
+      for (let time = c.epochBtjd; time <= end && c.periodDays > 0; time += c.periodDays, n++)
+        if (time >= start)
+          ticks.push({
+            x: time, color: CANDIDATE_COLORS[i % 3], tick: true, zoomTo: [time - half, time + half],
+            title: t('transit.zoom_transit', { n, candidate: i + 1 }),
+          })
       return ticks
     })
-  }, [result])
+  }, [result, t])
 
   // BLS power has no natural unit; show it relative to the strongest peak.
   const relativePower = useMemo(() => {
@@ -134,7 +142,7 @@ function TransitReport({ result }: { result: TransitResult }) {
 
       <section className="transit-section">
         <h2>{t('transit.light_curve')}</h2>
-        <p className="muted small">{t('transit.light_curve_help')}</p>
+        <p className="muted small">{t('transit.light_curve_help')} {t('transit.zoom_help')}</p>
         <Chart
           ariaLabel={t('transit.light_curve')}
           series={[{ label: t('transit.light_curve'), x: result.lightCurve.x, y: result.lightCurve.y, color: DATA_COLOR, kind: 'dots' }]}
@@ -143,6 +151,7 @@ function TransitReport({ result }: { result: TransitResult }) {
           yLabel={t('transit.flux_axis')}
           formatX={(v) => number(v, 1)}
           formatY={(v) => number(v, 4)}
+          height={280}
         />
       </section>
 
@@ -242,6 +251,7 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
       </table>
       {c.vettingScore != null && !c.secondaryEclipseOf && <VettingBadge score={c.vettingScore} />}
       {c.interesting && <p className="interesting-note">{t('transit.interesting_help')}</p>}
+      {(c.transits?.length ?? 0) > 0 && <TransitByTransit cutouts={c.transits!} durationHours={c.durationHours} color={color} />}
       {c.vettingScore == null && c.transitsObserved != null && !c.secondaryEclipseOf && (
         <p className="vetting-badge">
           <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}

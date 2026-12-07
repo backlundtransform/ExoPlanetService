@@ -52,10 +52,18 @@ public static class CleanTransits
     /// Clean transits of <paramref name="candidate"/> in the sorted times <paramref name="time"/>
     /// (2-minute data, bad points removed); <paramref name="others"/> are the star's other candidates.
     /// </summary>
-    public static int Count(IReadOnlyList<double> time, Ephemeris candidate, IEnumerable<Ephemeris> others)
+    public static int Count(IReadOnlyList<double> time, Ephemeris candidate, IEnumerable<Ephemeris> others) =>
+        Evaluate(time, candidate, others).Count(t => t.Clean);
+
+    /// <summary>
+    /// Every transit time of <paramref name="candidate"/> within the data, in order, and whether it
+    /// is clean. Transits in gaps are included (not clean), so callers can number them.
+    /// </summary>
+    public static IReadOnlyList<(double Time, bool Clean)> Evaluate(IReadOnlyList<double> time, Ephemeris candidate, IEnumerable<Ephemeris> others)
     {
+        var result = new List<(double, bool)>();
         if (time.Count < 2 || candidate.Period <= 0 || candidate.Duration <= 0)
-            return 0;
+            return result;
 
         double cadence = MedianStep(time);
         var segments = Segments(time, GapCadences * cadence);
@@ -63,25 +71,27 @@ public static class CleanTransits
         double expected = candidate.Duration / cadence;
         double first = time[0], last = time[^1];
 
-        int clean = 0;
         long n0 = (long)Math.Ceiling((first - candidate.Duration / 2 - candidate.Epoch) / candidate.Period);
         for (long n = n0; ; n++)
         {
             double tc = candidate.Epoch + n * candidate.Period;
             if (tc - candidate.Duration / 2 > last)
                 break;
-
-            if (PointsWithin(time, tc, candidate.Duration / 2) < MinCoverage * expected)
-                continue;
-            var segment = segments.FirstOrDefault(s => s.Start <= tc && tc <= s.End);
-            double minEdge = MinEdgeDurations * candidate.Duration;
-            if (segment == default || tc - segment.Start < minEdge || segment.End - tc < minEdge)
-                continue;
-            if (neighbours.Any(o => NearTransit(tc, candidate, o)))
-                continue;
-            clean++;
+            result.Add((tc, IsClean(time, tc, candidate, segments, neighbours, expected)));
         }
-        return clean;
+        return result;
+    }
+
+    private static bool IsClean(IReadOnlyList<double> time, double tc, Ephemeris candidate,
+        List<(double Start, double End)> segments, Ephemeris[] neighbours, double expected)
+    {
+        if (PointsWithin(time, tc, candidate.Duration / 2) < MinCoverage * expected)
+            return false;
+        var segment = segments.FirstOrDefault(s => s.Start <= tc && tc <= s.End);
+        double minEdge = MinEdgeDurations * candidate.Duration;
+        if (segment == default || tc - segment.Start < minEdge || segment.End - tc < minEdge)
+            return false;
+        return !neighbours.Any(o => NearTransit(tc, candidate, o));
     }
 
     /// <summary>The transit at <paramref name="tc"/> overlaps one of <paramref name="other"/>, or sits beside a much deeper one.</summary>

@@ -24,6 +24,16 @@ public sealed class CleanTransitsTests
     }
 
     [TestMethod]
+    public void Evaluate_ListsEveryTransitWithItsFlag()
+    {
+        var transits = CleanTransits.Evaluate(Times(), new Ephemeris(3, 1, 0.1), []);
+
+        Assert.HasCount(9, transits); // 1, 4, …, 25, including the half-covered one at 13
+        Assert.IsFalse(transits.Single(t => Math.Abs(t.Time - 13) < 1e-9).Clean);
+        Assert.AreEqual(8, transits.Count(t => t.Clean));
+    }
+
+    [TestMethod]
     public void Count_SkipsTransitsNearTheEnds()
     {
         // 0.1 d after the start: fully covered, but less than 1.5 durations (0.15 d) from the end of the data.
