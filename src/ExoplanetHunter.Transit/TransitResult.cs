@@ -94,7 +94,21 @@ public sealed record TransitCandidateResult
     /// Not a discovery: a real planet needs follow-up observations.
     /// </summary>
     public bool Interesting { get; init; }
+
+    /// <summary>
+    /// The light curve around each transit (<see cref="TransitCutouts"/>), for the app's
+    /// transit-by-transit view and zoom. Empty in results written before analysis version 8.
+    /// </summary>
+    public IReadOnlyList<TransitCutout> Transits { get; init; } = [];
 }
+
+/// <summary>
+/// The detrended light curve around one transit, binned to 10 minutes: x in hours from the
+/// predicted mid-transit, y relative flux. <paramref name="Number"/> counts transits from the first
+/// one in the data (0, 1, 2 …), so odd and even transits can be told apart; <paramref name="Clean"/>
+/// is as in <see cref="Vetting.CleanTransits"/>.
+/// </summary>
+public sealed record TransitCutout(double EpochBtjd, int Number, bool Clean, TimeSeries Points);
 
 public sealed record KnownPlanetMatch(string Name, double? PeriodDays, string Status, int? CandidateIndex);
 

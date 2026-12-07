@@ -198,6 +198,11 @@ For display, the stored result is reduced to these series:
 | Light curve | Binned to 30 minutes |
 | Periodogram | Reduced to 1,500 points, keeping peaks |
 | Folded curve | One per candidate, at that candidate's period |
+| Transits (`transits`) | Per candidate, the detrended 10-minute curve within three durations of each transit (at least 0.1 d), at most 20 transits, each with its number from the first and whether it is clean. The app shows them one by one and overlays odd and even transits |
+
+All charts in the app zoom on the x axis: drag across a chart to zoom in, Ctrl + scroll or a
+pinch to zoom, Shift + drag (or one finger on a phone, once zoomed) to move, double-click to
+show everything. Clicking a transit tick under the light curve zooms to that transit.
 
 When a change to the analysis or the engine would change the results, bump
 `TransitAnalyzer.Version`. The next run then analyses every star again, because a result with

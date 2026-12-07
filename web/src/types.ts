@@ -131,6 +131,18 @@ export interface TransitCandidate {
   secondaryEclipseOf: string | null
   /** Unmatched, planet score ≥ 0.7 and enough clean transits: highlighted, not a discovery. */
   interesting?: boolean
+  /** The light curve around each transit (analysis version 8 and later). */
+  transits?: TransitCutout[]
+}
+
+/** The detrended light curve around one transit: x hours from mid-transit, y relative flux (10-minute bins). */
+export interface TransitCutout {
+  epochBtjd: number
+  /** Counts transits from the first in the data: 0, 1, 2 … (odd and even). */
+  number: number
+  /** Fully covered, away from gaps and other candidates' transits. */
+  clean: boolean
+  points: Series
 }
 
 export type KnownPlanetStatus = 'found' | 'found-at-harmonic' | 'not-found' | 'out-of-range' | 'no-period'

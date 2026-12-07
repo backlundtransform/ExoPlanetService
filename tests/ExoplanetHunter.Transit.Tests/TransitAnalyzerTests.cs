@@ -210,6 +210,9 @@ public sealed class TransitAnalyzerTests
         Assert.AreEqual(period, result.Candidates[0].PeriodDays, 0.02);
         Assert.AreEqual(MatchStatus.Found, result.KnownPlanets[0].Status);
         Assert.AreEqual("Test b", result.Candidates[0].MatchedPlanet);
+        // Cutouts around each transit, at most TransitCutouts.MaxTransits, numbered from the first.
+        Assert.IsNotEmpty(result.Candidates[0].Transits);
+        Assert.AreEqual(0, result.Candidates[0].Transits[0].Number);
         Assert.IsLessThanOrEqualTo(1500, result.Periodogram.X.Count);
     }
 }

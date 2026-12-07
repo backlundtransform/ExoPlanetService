@@ -682,3 +682,114 @@
 .candidate-jump__item--interesting {
   border-color: var(--interesting);
 }
+
+/* --- Transit Lab: zoomable charts and transit-by-transit view --- */
+
+.chart--zoomable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chart__toolbar {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+}
+
+.chart__toolbar button {
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--panel-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chart__toolbar button:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.chart__toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.chart__selection {
+  fill: var(--accent);
+  fill-opacity: 0.15;
+  stroke: var(--accent);
+  stroke-opacity: 0.6;
+}
+
+.chart__band {
+  fill: var(--text);
+  fill-opacity: 0.06;
+}
+
+.chart__marker-target {
+  cursor: zoom-in;
+}
+
+.transit-by-transit {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.transit-by-transit summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.transit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.transit-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.transit-cell:hover {
+  border-color: var(--muted);
+}
+
+.transit-cell--unclean {
+  border-style: dashed;
+  opacity: 0.5;
+}
+
+.transit-cell--selected {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.transit-cell__label {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.transit-detail h4 {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+

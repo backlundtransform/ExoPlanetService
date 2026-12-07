@@ -107,6 +107,26 @@
     "identity": "Identitet",
     "secondary_short": "sekundärförmörkelse av {{planet}}",
     "unmatched_short": "ingen känd planet",
-    "jump_to": "Gå till kandidat"
+    "jump_to": "Gå till kandidat",
+    "zoom_help": "Dra över en graf för att zooma in, eller använd Ctrl + scroll (nyp på mobilen); klicka på ett streck för att zooma till den transiten, dubbelklicka för att visa allt.",
+    "zoom_transit": "Zooma till transit {{n}} av kandidat {{candidate}}",
+    "transits_title": "Transit för transit ({{count}})",
+    "transits_help": "Varje transit för sig i 10-minutersintervall, tre varaktigheter på varje sida, på samma ljusskala; det skuggade bandet är transiten. Bleka transiter är inte rena: delvis täckta, nära ett glapp eller bredvid en annan signal. Klicka på en transit för att se den större.",
+    "transit_n": "Transit {{n}}",
+    "not_clean": "ej ren",
+    "hours_axis": "Timmar från transitens mitt",
+    "odd_even_title": "Udda och jämna transiter",
+    "odd_even_help": "En planet ger samma djup i båda; en förmörkelsedubbelstjärna vid dubbla perioden ger två olika djup.",
+    "odd": "Udda",
+    "even": "Jämn",
+    "binned": "median"
+  },
+  "chart": {
+    "zoom_in": "Zooma in",
+    "zoom_out": "Zooma ut",
+    "pan_left": "Flytta vänster",
+    "pan_right": "Flytta höger",
+    "reset": "Visa allt",
+    "keys": "Dra för att zooma in. Plus och minus zoomar, piltangenterna flyttar, Escape visar allt."
   }
 }
