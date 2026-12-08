@@ -19,7 +19,7 @@ The analysis is precomputed and does not run in Azure:
 | Manual options | `only`: one star by name. `force`: analyse again even when nothing changed |
 | Stars | [`data/transit/targets.json`](../data/transit/targets.json), 94 known systems |
 | Catalogue | [`data/catalog.json.gz`](../data/catalog.json.gz), for star ids and known planets |
-| Output | `data/transit/<starId>.json` per star, plus `data/transit/index.json` |
+| Output | `data/transit/<starId>.json` per star, plus `data/transit/index.json` (every star, with its highest unmatched planet score, its interesting candidates and a short summary of each candidate for the app's list of all candidates) |
 | Delivery | A pull request from the branch `transit-results`, with a summary table |
 | Time | About 20–40 minutes for a run that analyses every star (most of it downloads); a few minutes when little changed |
 | Cost | Nothing: the repository is public, so Actions minutes are free; nothing runs in Azure |
@@ -180,6 +180,12 @@ by [`TransitAnalyzer`](../src/ExoplanetHunter.Transit/TransitAnalyzer.cs).
     planets unscored, mostly in compact multi-planet systems; these leave one (HD 108236 e, with
     two complete transits).
 
+    A candidate is **interesting** (`interesting` in the result) when it matches no known planet
+    and is no secondary eclipse, scores 0.7 or more and has at least 3 clean transits. The app
+    marks it with a gold "Interesting" badge on the card and in the lists, the list of all
+    candidates (`/transit/candidates`) can show only these, and the weekly summary lists them
+    first. It means "worth a closer look", not a discovery.
+
     The result records the model's name (`vettingModel`). When the model file changes, the next
     run scores every star again. A model file that no longer loads (for example after a
     CSharpNumerics change) stops the run: train it again with the *Transit vetting model*
@@ -192,6 +198,11 @@ For display, the stored result is reduced to these series:
 | Light curve | Binned to 30 minutes |
 | Periodogram | Reduced to 1,500 points, keeping peaks |
 | Folded curve | One per candidate, at that candidate's period |
+| Transits (`transits`) | Per candidate, the detrended 10-minute curve within three durations of each transit (at least 0.1 d), at most 20 transits, each with its number from the first and whether it is clean. The app shows them one by one and overlays odd and even transits |
+
+All charts in the app zoom on the x axis: drag across a chart to zoom in, Ctrl + scroll or a
+pinch to zoom, Shift + drag (or one finger on a phone, once zoomed) to move, double-click to
+show everything. Clicking a transit tick under the light curve zooms to that transit.
 
 When a change to the analysis or the engine would change the results, bump
 `TransitAnalyzer.Version`. The next run then analyses every star again, because a result with

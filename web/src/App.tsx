@@ -9,6 +9,7 @@ const MapPage = lazy(() => import('./MapPage'))
 const SystemPage = lazy(() => import('./SystemPage'))
 const TransitListPage = lazy(() => import('./transit/TransitListPage'))
 const TransitPage = lazy(() => import('./transit/TransitPage'))
+const CandidatesPage = lazy(() => import('./transit/CandidatesPage'))
 
 export default function App() {
   const { t } = useTranslation()
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/" element={<MapPage />} />
           <Route path="/star/:id" element={<SystemPage />} />
           <Route path="/transit" element={<TransitListPage />} />
+          <Route path="/transit/candidates" element={<CandidatesPage />} />
           <Route path="/transit/:id" element={<TransitPage />} />
           <Route path="*" element={<MapPage />} />
         </Routes>

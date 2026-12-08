@@ -46,22 +46,32 @@
 
 **CLI och data**
 
-- [ ] `TransitCandidateResult.Interesting` (bool) enligt definitionen ovan, beräknad i
-      `TransitAnalyzer`. `TransitAnalyzer.Version` höjs, så nästa körning räknar om allt.
-- [ ] `TransitIndexEntry`: `topUnmatchedScore`, `interestingCandidates`, `vettingModel`
-- [ ] Veckosammanfattningen listar intressanta kandidater överst, med länk till stjärnsidan
+- [x] `TransitCandidateResult.Interesting` (bool) enligt definitionen ovan, beräknad i
+      `TransitAnalyzer` (`TransitAnalysisOptions.InterestingScore = 0.7`).
+      `TransitAnalyzer.Version = 7`, så nästa körning räknar om allt.
+- [x] `TransitIndexEntry`: `topUnmatchedScore`, `interestingCandidates`, `vettingModel`, och
+      `candidateList` med en kort sammanfattning av varje kandidat (`TransitIndexEntry.From`).
+      Kandidatlistan ligger i `index.json` i stället för i en egen fil: refresh-tjänsten i API:t
+      hämtar bara indexet och stjärnfilerna, så en ny fil skulle kräva ändringar i API:t och en
+      deploy. Med ~140 kandidater blir indexet ~30 kB; i ML-fas 5 (tusentals TOI-kandidater)
+      får den brytas ut
+- [x] Veckosammanfattningen listar intressanta kandidater överst, med länk till kortet på sajten
 
 **Webb**
 
-- [ ] Listan: kolumn för högsta betyg med samma stapel som på kortet, sortering på varje kolumn,
-      sökning på stjärnnamn, filter "bara intressanta"
-- [ ] Märke ("Intressant") på raden och på kandidatkortet, med en förklaring vad det betyder och
-      inte betyder (inte en upptäckt, behöver uppföljning)
-- [ ] Ny vy `/transit/candidates`: alla kandidater från alla stjärnor i en tabell (stjärna,
-      period, djup, SNR, betyg, rena transiter, status), sorterbar och filtrerbar. Det är den vy
-      som blir viktig i fas 5, när listan växer till tusentals TOI-kandidater
-- [ ] Stjärnsidan: kandidatkorten sorteras med intressanta först. Knappar för att hoppa mellan
-      kandidater med pilar
+- [x] Listan: kolumn för högsta betyg med samma stapel som på kortet, sortering på varje kolumn,
+      sökning på stjärnnamn, filter "bara intressanta", flikar Stjärnor / Alla kandidater
+- [x] Märke ("Intressant", guldton `--interesting`) på raden och på kandidatkortet, med en
+      förklaring vad det betyder och inte betyder
+- [x] Ny vy `/transit/candidates`: alla kandidater från alla stjärnor i en tabell (stjärna,
+      period, djup, varaktighet, SNR, rena transiter, betyg, identitet), sorterbar och filtrerbar
+      på status och "bara intressanta". Länkar går till kortet (`/transit/:id#candidate-n`)
+- [x] Stjärnsidan: snabbnavigering till varje kandidat (period, betyg, ★ för intressanta) och
+      ankare per kort. Korten sorteras **inte** om: numreringen och färgerna hör ihop med
+      markeringarna i ljuskurvan och periodogrammet
+- [x] Statustexten för `found-at-harmonic` säger "multipel eller bråkdel" (matchningen gäller
+      2–5 och 1/2–1/5 sedan version 5); bara engelska och svenska är uppdaterade
+- [ ] Veckokörning med version 7, och deploy av webben
 
 **Klart när:** en besökare hittar de högst betygsatta omatchade signalerna med ett klick från
 startsidan, och listan sorterar på betyg.
@@ -70,26 +80,33 @@ startsidan, och listan sorterar på betyg.
 
 **CLI och data**
 
-- [ ] `TransitCandidateResult.Transits`: utsnitt runt varje transit i 10-minutersintervall
-      (±3 varaktigheter, högst 20 transiter), med transitens tid, antal punkter och om den räknas
-      som ren (`CleanTransits`)
+- [x] `TransitCandidateResult.Transits` (`TransitCutouts`): utsnitt runt varje transit från den
+      detrendade 10-minuterskurvan, ±3 varaktigheter (minst ±0,1 d), högst 20 transiter, med
+      transitens tid, nummer från den första (för udda och jämna) och om den är ren.
+      `CleanTransits.Evaluate` ger flaggan per transit med samma gränser som räkningen.
+      `TransitAnalyzer.Version = 8`
 
 **Webb (`Chart.tsx`)**
 
-- [ ] Zoom med mushjul och nyp, panorering med dra, dubbelklick återställer. Bara x-axeln zoomas;
-      y-axeln skalas om till det synliga
-- [ ] Markera ett intervall (brush) för att zooma till det
-- [ ] Knapparna "Återställ" och "+/−" för den som inte har mus eller pekskärm, och tangentbord
-      (pilar, +/−) för tillgänglighet
-- [ ] Ljuskurvan: klick på en transitmarkering zoomar till den transiten
-- [ ] Periodogrammet: zoom runt en topp, med perioden i verktygstipset
+- [x] Zoom på x-axeln; y-axeln skalas om till de synliga punkterna. Dra med musen markerar ett
+      intervall att zooma till, Shift + dra panorerar. Ctrl/⌘ + scroll och nyp på styrplattan
+      zoomar runt pekaren; ett vanligt scroll rullar sidan som förut. På pekskärm zoomar nyp med
+      två fingrar och ett finger panorerar när grafen är inzoomad (annars rullar sidan).
+      Dubbelklick återställer
+- [x] Knappar (←, →, +, −, Visa allt) i en rad ovanför ritytan, så att de aldrig täcker data.
+      Tangentbord när grafen har fokus: + och − zoomar, pilarna flyttar, Escape visar allt
+- [x] Ljuskurvan: klick på en transitmarkering zoomar till transiten (±3 varaktigheter, minst
+      ±6 h)
+- [x] Periodogrammet zoomar på den logaritmiska axeln (zoomen räknas i log-enheter)
 
 **Webb (stjärnsidan)**
 
-- [ ] Kandidatkortet får vyn "Transit för transit": en liten graf per transit från utsnitten,
-      med rena och ej rena transiter åtskilda. Det är samma vy som granskningen i fas 3 av
-      ML-roadmapen gjordes med, nu i gränssnittet
-- [ ] Udda och jämna transiter ovanpå varandra i den vikta kurvan
+- [x] Kandidatkortet får "Transit för transit" (hopfälld): en liten graf per transit på samma
+      ljusskala, med transitens varaktighet skuggad och ej rena transiter bleka och streckade.
+      Klick visar transiten stort med alla punkter
+- [x] Udda och jämna transiter ovanpå varandra, som punkter och som median i intervall, med
+      förklaring (en förmörkelsedubbelstjärna vid dubbla perioden ger två djup)
+- [ ] Veckokörning med version 8 och deploy av webben
 
 **Klart när:** man kan zooma in på en enskild transit och se dess punkter, på dator och mobil.
 

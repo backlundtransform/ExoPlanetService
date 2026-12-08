@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ApiError, fetchTransit } from '../api'
 import type { KnownPlanetStatus, TransitCandidate, TransitResult } from '../types'
 import { Chart, type ChartMarker } from './Chart'
+import { InterestingBadge, VettingBadge } from './Score'
+import { TransitByTransit } from './TransitByTransit'
 
 /** Candidate colours: the first three categorical slots, validated together on the app's dark surface. */
 const CANDIDATE_COLORS = ['#3987e5', '#d95926', '#199e70']
@@ -59,21 +61,34 @@ export default function TransitPage() {
 
 function TransitReport({ result }: { result: TransitResult }) {
   const { t, i18n } = useTranslation()
+  const { hash } = useLocation()
   const number = (value: number, digits = 0) =>
     value.toLocaleString(i18n.language, { maximumFractionDigits: digits, minimumFractionDigits: digits })
 
-  // Predicted transit times of each candidate, as short ticks under the light curve.
+  // A link such as /transit/12#candidate-2 (from the list of all candidates) opens at that card.
+  useEffect(() => {
+    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' })
+  }, [hash, result])
+
+  // Predicted transit times of each candidate, as short ticks under the light curve. Clicking one
+  // zooms to that transit: three durations either side, at least 6 hours.
   const transitTicks = useMemo<ChartMarker[]>(() => {
     const times = result.lightCurve.x
     if (times.length === 0) return []
     const [start, end] = [times[0], times[times.length - 1]]
     return result.candidates.flatMap((c, i) => {
       const ticks: ChartMarker[] = []
-      for (let time = c.epochBtjd; time <= end && c.periodDays > 0; time += c.periodDays)
-        if (time >= start) ticks.push({ x: time, color: CANDIDATE_COLORS[i % 3], tick: true })
+      const half = Math.max((3 * c.durationHours) / 24, 0.25)
+      let n = 1
+      for (let time = c.epochBtjd; time <= end && c.periodDays > 0; time += c.periodDays, n++)
+        if (time >= start)
+          ticks.push({
+            x: time, color: CANDIDATE_COLORS[i % 3], tick: true, zoomTo: [time - half, time + half],
+            title: t('transit.zoom_transit', { n, candidate: i + 1 }),
+          })
       return ticks
     })
-  }, [result])
+  }, [result, t])
 
   // BLS power has no natural unit; show it relative to the strongest peak.
   const relativePower = useMemo(() => {
@@ -127,7 +142,7 @@ function TransitReport({ result }: { result: TransitResult }) {
 
       <section className="transit-section">
         <h2>{t('transit.light_curve')}</h2>
-        <p className="muted small">{t('transit.light_curve_help')}</p>
+        <p className="muted small">{t('transit.light_curve_help')} {t('transit.zoom_help')}</p>
         <Chart
           ariaLabel={t('transit.light_curve')}
           series={[{ label: t('transit.light_curve'), x: result.lightCurve.x, y: result.lightCurve.y, color: DATA_COLOR, kind: 'dots' }]}
@@ -136,6 +151,7 @@ function TransitReport({ result }: { result: TransitResult }) {
           yLabel={t('transit.flux_axis')}
           formatX={(v) => number(v, 1)}
           formatY={(v) => number(v, 4)}
+          height={280}
         />
       </section>
 
@@ -168,6 +184,18 @@ function TransitReport({ result }: { result: TransitResult }) {
         {result.vettingModel && result.candidates.some((c) => c.vettingScore != null || c.transitsObserved != null) && (
           <p className="muted small">{t('transit.vetting_note', { model: result.vettingModel })}</p>
         )}
+        {result.candidates.length > 1 && (
+          <nav className="candidate-jump" aria-label={t('transit.jump_to')}>
+            {result.candidates.map((c, i) => (
+              <a key={i} href={`#candidate-${i + 1}`} className={`candidate-jump__item${c.interesting ? ' candidate-jump__item--interesting' : ''}`}>
+                <span className="legend__swatch" style={{ background: CANDIDATE_COLORS[i % 3] }} />
+                {i + 1} · {number(c.periodDays, 2)} {t('app.planet_days')}
+                {c.vettingScore != null && !c.secondaryEclipseOf && <> · {number(c.vettingScore, 2)}</>}
+                {c.interesting && <span aria-label={t('transit.interesting')}> ★</span>}
+              </a>
+            ))}
+          </nav>
+        )}
         <div className="candidates">
           {result.candidates.map((c, i) => (
             <CandidateCard key={i} index={i} candidate={c} number={number} />
@@ -193,10 +221,12 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
       : t('transit.unknown_signal')
 
   return (
-    <article className="candidate-card" style={{ borderTopColor: color }}>
+    <article id={`candidate-${index + 1}`} className={`candidate-card${c.interesting ? ' candidate-card--interesting' : ''}`}
+      style={{ borderTopColor: color }}>
       <h3>
         <span className="legend__swatch" style={{ background: color }} /> {t('transit.candidate_n', { n: index + 1 })}
         <span className="candidate-card__identity">{identity}</span>
+        {c.interesting && <InterestingBadge />}
       </h3>
       <Chart
         ariaLabel={t('transit.folded', { n: index + 1 })}
@@ -219,7 +249,9 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
           <tr><th>{t('transit.first_transit')}</th><td>BTJD {number(c.epochBtjd, 3)}</td></tr>
         </tbody>
       </table>
-      {c.vettingScore != null && !c.secondaryEclipseOf && <VettingBadge score={c.vettingScore} number={number} />}
+      {c.vettingScore != null && !c.secondaryEclipseOf && <VettingBadge score={c.vettingScore} />}
+      {c.interesting && <p className="interesting-note">{t('transit.interesting_help')}</p>}
+      {(c.transits?.length ?? 0) > 0 && <TransitByTransit cutouts={c.transits!} durationHours={c.durationHours} color={color} />}
       {c.vettingScore == null && c.transitsObserved != null && !c.secondaryEclipseOf && (
         <p className="vetting-badge">
           <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}
@@ -237,23 +269,3 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
   )
 }
 
-/**
- * The vetting model's planet score, with a bar from 0 to 1. Thresholds: 0.7 and above "looks like
- * a planet", below 0.4 "looks like a false positive", in between "uncertain". The badge stays
- * neutral in colour: the candidate colours already mean "which candidate".
- */
-function VettingBadge({ score, number }: { score: number; number: (v: number, d?: number) => string }) {
-  const { t } = useTranslation()
-  const level = score >= 0.7 ? 'likely' : score >= 0.4 ? 'uncertain' : 'unlikely'
-  return (
-    <div className="vetting-badge">
-      <p>
-        <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}
-        <strong>{number(score, 2)}</strong> · {t(`transit.vetting_${level}`)}
-      </p>
-      <span className="vetting-badge__meter" aria-hidden="true">
-        <span style={{ width: `${Math.round(score * 100)}%` }} />
-      </span>
-    </div>
-  )
-}
