@@ -162,6 +162,8 @@ export interface TransitResult {
   sectors: number[]
   points: number
   generatedAt: string
+  /** Version of the analysis that wrote the result; 0 or absent for the oldest results. */
+  analysisVersion?: number
   lightCurve: Series
   periodogram: Series
   candidates: TransitCandidate[]

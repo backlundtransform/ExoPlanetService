@@ -112,17 +112,20 @@ startsidan, och listan sorterar på betyg.
 
 ## Fas 3: Export
 
-- [ ] Knappen "Exportera" på stjärnsidan:
+- [x] Knappen "Exportera" på stjärnsidan:
   - CSV: ljuskurva (tid, flöde), vikt kurva per kandidat, periodogram, kandidattabell
   - JSON: hela resultatet, som `/api/v2/Transits/{id}`
-- [ ] Kandidattabellen i fas 1 exporteras som CSV med de filter som är valda
-- [ ] Graf som PNG eller SVG från diagrammets meny (SVG:n finns redan, PNG via canvas)
-- [ ] "Kopiera efemeris": period, epok (BTJD och BJD), varaktighet, djup, som text att klistra
+- [x] Kandidattabellen i fas 1 exporteras som CSV med de filter som är valda
+- [x] Graf som PNG eller SVG från diagrammets meny (SVG:n finns redan, PNG via canvas), och
+      grafens data som CSV
+- [x] "Kopiera efemeris": period, epok (BTJD och BJD), varaktighet, djup, som text att klistra
       in i andra verktyg
-- [ ] Länkar till ExoFOP och MAST för stjärnan (TIC-id finns i resultatet)
-- [ ] Android: export via `@capacitor/filesystem` och delningsdialogen
-- [ ] CSV-filerna får en rubrikrad med källa, modell, analysversion och datum, så att en
+- [x] Länkar till ExoFOP och MAST för stjärnan (TIC-id finns i resultatet)
+- [x] Android: export via `@capacitor/filesystem` och delningsdialogen (byggd, inte provad på
+      en telefon)
+- [x] CSV-filerna får en rubrikrad med källa, modell, analysversion och datum, så att en
       exporterad fil går att spåra
+- [ ] Deploy av webben, och exporten provad i Android-appen
 
 **Klart när:** allt som visas i en graf går att ladda ner som CSV, och det fungerar i appen.
 
