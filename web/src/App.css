@@ -721,6 +721,112 @@
   cursor: default;
 }
 
+.chart__export {
+  position: relative;
+}
+
+.chart__menu {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--panel-raised);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.4);
+}
+
+.chart__toolbar .chart__menu button {
+  border-color: transparent;
+  text-align: left;
+  white-space: nowrap;
+  height: 26px;
+}
+
+/* Export menu on the star page and the candidate list. */
+.export-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.export-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--panel-raised);
+  font-size: 14px;
+}
+
+.export-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.export-menu[open] > summary {
+  border-color: var(--muted);
+}
+
+.export-menu__items {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--panel-raised);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.4);
+}
+
+.export-menu__items button,
+.small-button {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.export-menu__items button:hover,
+.small-button:hover {
+  border-color: var(--border);
+}
+
+.small-button {
+  border-color: var(--border);
+  background-color: var(--panel-raised);
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.transit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.candidate-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
 .chart__selection {
   fill: var(--accent);
   fill-opacity: 0.15;

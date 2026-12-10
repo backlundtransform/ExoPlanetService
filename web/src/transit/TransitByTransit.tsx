@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TransitCutout } from '../types'
-import { Chart, type ChartSeries } from './Chart'
+import { Chart, type ChartExport, type ChartSeries } from './Chart'
 import { useNumber } from './useTable'
 
 /** Odd and even transits: apart from the three candidate colours, told apart in the legend. */
@@ -16,7 +16,11 @@ const CELL = { width: 120, height: 64, pad: 4 }
  * it large, with every point. Below, odd and even transits are overlaid: an eclipsing binary at
  * twice the period shows two different depths.
  */
-export function TransitByTransit({ cutouts, durationHours, color }: { cutouts: TransitCutout[]; durationHours: number; color: string }) {
+export function TransitByTransit({ cutouts, durationHours, color, exportAs }: {
+  cutouts: TransitCutout[]; durationHours: number; color: string
+  /** Base file name and CSV comments for the charts' downloads. */
+  exportAs?: ChartExport
+}) {
   const { t } = useTranslation()
   const number = useNumber()
   const [selected, setSelected] = useState<number | null>(null)
@@ -83,6 +87,10 @@ export function TransitByTransit({ cutouts, durationHours, color }: { cutouts: T
             yLabel={t('transit.flux_axis')}
             formatX={formatHours}
             formatY={formatFlux}
+            exportAs={exportAs && {
+              comments: [...exportAs.comments, `Transit ${chosen.number + 1} at BTJD ${chosen.epochBtjd}${chosen.clean ? '' : ' (not clean)'}`],
+              fileName: `${exportAs.fileName}_transit_${chosen.number + 1}`, columns: ['hours_from_mid', 'flux'],
+            }}
           />
         </div>
       )}
@@ -99,6 +107,7 @@ export function TransitByTransit({ cutouts, durationHours, color }: { cutouts: T
             yLabel={t('transit.flux_axis')}
             formatX={formatHours}
             formatY={formatFlux}
+            exportAs={exportAs && { comments: exportAs.comments, fileName: `${exportAs.fileName}_odd_even`, columns: ['hours_from_mid', 'flux'] }}
           />
           <p className="legend small">
             <span className="legend__item"><span className="legend__swatch" style={{ background: ODD_COLOR }} /> {t('transit.odd')}</span>

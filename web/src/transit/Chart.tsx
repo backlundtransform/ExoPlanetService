@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { saveFile, standaloneSvg, svgToPng, toCsv } from './exportData'
 
 export interface ChartSeries {
   label: string
@@ -46,6 +47,16 @@ interface ChartProps {
   formatY: (value: number) => string
   /** Allow zooming and panning the x axis (default true). */
   zoomable?: boolean
+  /** Offer PNG, SVG and CSV downloads of the chart; comments go at the top of the CSV. */
+  exportAs?: ChartExport
+}
+
+export interface ChartExport {
+  /** File name without extension. */
+  fileName: string
+  comments: string[]
+  /** CSV column names for x and y (default: the axis labels). */
+  columns?: [string, string]
 }
 
 const BASE_MARGIN = { top: 18, right: 14, bottom: 40, left: 64 }
@@ -69,11 +80,13 @@ type Range = [number, number]
  */
 export function Chart({
   ariaLabel, series, markers = [], bands = [], xLabel, yLabel, xLog = false, xDomain, height = 240,
-  formatX, formatY, zoomable = true,
+  formatX, formatY, zoomable = true, exportAs,
 }: ChartProps) {
   const { t } = useTranslation()
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<SVGRectElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   // 0 until measured, so an unmeasured chart never widens its container.
   const [width, setWidth] = useState(0)
   const [hover, setHover] = useState<{ series: number; index: number } | null>(null)
@@ -97,7 +110,8 @@ export function Chart({
     return () => observer.disconnect()
   }, [])
 
-  const MARGIN = zoomable ? { ...BASE_MARGIN, top: BASE_MARGIN.top + TOOLBAR_HEIGHT } : BASE_MARGIN
+  const hasToolbar = zoomable || exportAs !== undefined
+  const MARGIN = hasToolbar ? { ...BASE_MARGIN, top: BASE_MARGIN.top + TOOLBAR_HEIGHT } : BASE_MARGIN
   const plotWidth = width - MARGIN.left - MARGIN.right
   const plotHeight = height - MARGIN.top - MARGIN.bottom
 
@@ -283,6 +297,34 @@ export function Chart({
     }
   }
 
+  // Close the download menu on a click anywhere else.
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (event: globalThis.PointerEvent) => {
+      if (!(event.target instanceof Node && container.current?.querySelector('.chart__export')?.contains(event.target))) setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [menuOpen])
+
+  const download = async (format: 'png' | 'svg' | 'csv') => {
+    setMenuOpen(false)
+    if (!exportAs) return
+    const name = `${exportAs.fileName}.${format}`
+    if (format === 'csv') {
+      const one = series.length === 1
+      const [xName, yName] = exportAs.columns ?? [xLabel, yLabel]
+      const header = one ? [xName, yName] : ['series', xName, yName]
+      const rows = series.flatMap((s) => s.x.map((x, i) => (one ? [x, s.y[i]] : [s.label, x, s.y[i]])))
+      await saveFile(name, toCsv(header, rows, exportAs.comments), 'text/csv')
+      return
+    }
+    if (!svgRef.current) return
+    const svgText = standaloneSvg(svgRef.current)
+    if (format === 'svg') await saveFile(name, svgText, 'image/svg+xml')
+    else await saveFile(name, await svgToPng(svgText, width, height), 'image/png')
+  }
+
   const hovered = hover && series[hover.series]
   const hx = hovered ? scales.toX(hovered.x[hover!.index]) : 0
   const hy = hovered ? scales.toY(hovered.y[hover!.index]) : 0
@@ -294,7 +336,7 @@ export function Chart({
       role={zoomable ? 'group' : undefined} tabIndex={zoomable ? 0 : undefined} onKeyDown={onKeyDown}
       aria-label={zoomable ? `${ariaLabel}. ${t('chart.keys')}` : undefined}>
       {width > 0 && (
-      <svg width={width} height={height} role="img" aria-label={ariaLabel}>
+      <svg ref={svgRef} width={width} height={height} role="img" aria-label={ariaLabel}>
         <defs>
           <clipPath id={clipId}>
             <rect width={plotWidth} height={plotHeight} />
@@ -333,15 +375,15 @@ export function Chart({
           ))}
 
           {hovered && (
-            <g pointerEvents="none">
+            <g pointerEvents="none" data-export="skip">
               <line className="chart__crosshair" x1={hx} x2={hx} y2={plotHeight} />
               <circle cx={hx} cy={hy} r={4.5} fill={hovered.color} stroke="var(--bg)" strokeWidth={2} />
             </g>
           )}
           {selection && (
-            <rect className="chart__selection" x={selection[0]} width={selection[1] - selection[0]} height={plotHeight} pointerEvents="none" />
+            <rect data-export="skip" className="chart__selection" x={selection[0]} width={selection[1] - selection[0]} height={plotHeight} pointerEvents="none" />
           )}
-          <rect ref={overlay} width={plotWidth} height={plotHeight} fill="transparent"
+          <rect ref={overlay} data-export="skip" width={plotWidth} height={plotHeight} fill="transparent"
             style={{ touchAction: zoomable ? 'pan-y' : 'auto', cursor: zoomable ? (zoomed ? 'grab' : 'crosshair') : undefined }}
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
             onPointerLeave={() => setHover(null)} onDoubleClick={() => zoomable && setView(null)} />
@@ -351,7 +393,7 @@ export function Chart({
             const x = scales.toX(m.x)
             if (x < -6 || x > plotWidth + 6) return null
             return (
-              <rect key={`z${i}`} className="chart__marker-target" x={x - 6} y={m.tick ? plotHeight - 16 : 0} width={12}
+              <rect key={`z${i}`} data-export="skip" className="chart__marker-target" x={x - 6} y={m.tick ? plotHeight - 16 : 0} width={12}
                 height={m.tick ? 16 : plotHeight} fill="transparent" onClick={() => setView(clamp(toAxis(m.zoomTo![0]), toAxis(m.zoomTo![1])))}>
                 {m.title && <title>{m.title}</title>}
               </rect>
@@ -364,13 +406,26 @@ export function Chart({
       </svg>
       )}
 
-      {zoomable && width > 0 && (
+      {hasToolbar && width > 0 && (
         <div className="chart__toolbar">
-          {zoomed && <button type="button" onClick={() => pan(-0.25)} title={t('chart.pan_left')} aria-label={t('chart.pan_left')}>←</button>}
-          {zoomed && <button type="button" onClick={() => pan(0.25)} title={t('chart.pan_right')} aria-label={t('chart.pan_right')}>→</button>}
-          <button type="button" onClick={() => zoomAround(0.5)} title={t('chart.zoom_in')} aria-label={t('chart.zoom_in')}>+</button>
-          <button type="button" onClick={() => zoomAround(2)} disabled={!zoomed} title={t('chart.zoom_out')} aria-label={t('chart.zoom_out')}>−</button>
-          {zoomed && <button type="button" onClick={() => setView(null)} title={t('chart.reset')}>{t('chart.reset')}</button>}
+          {zoomable && zoomed && <button type="button" onClick={() => pan(-0.25)} title={t('chart.pan_left')} aria-label={t('chart.pan_left')}>←</button>}
+          {zoomable && zoomed && <button type="button" onClick={() => pan(0.25)} title={t('chart.pan_right')} aria-label={t('chart.pan_right')}>→</button>}
+          {zoomable && <button type="button" onClick={() => zoomAround(0.5)} title={t('chart.zoom_in')} aria-label={t('chart.zoom_in')}>+</button>}
+          {zoomable && <button type="button" onClick={() => zoomAround(2)} disabled={!zoomed} title={t('chart.zoom_out')} aria-label={t('chart.zoom_out')}>−</button>}
+          {zoomable && zoomed && <button type="button" onClick={() => setView(null)} title={t('chart.reset')}>{t('chart.reset')}</button>}
+          {exportAs && (
+            <span className="chart__export">
+              <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-haspopup="menu"
+                title={t('chart.download')} aria-label={t('chart.download')}>⤓</button>
+              {menuOpen && (
+                <span className="chart__menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setMenuOpen(false))}>
+                  <button type="button" role="menuitem" onClick={() => download('png')}>PNG</button>
+                  <button type="button" role="menuitem" onClick={() => download('svg')}>SVG</button>
+                  <button type="button" role="menuitem" onClick={() => download('csv')}>{t('chart.data_csv')}</button>
+                </span>
+              )}
+            </span>
+          )}
         </div>
       )}
 

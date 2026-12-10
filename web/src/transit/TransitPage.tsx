@@ -3,8 +3,10 @@ import { Link, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ApiError, fetchTransit } from '../api'
 import type { KnownPlanetStatus, TransitCandidate, TransitResult } from '../types'
-import { Chart, type ChartMarker } from './Chart'
+import { Chart, type ChartExport, type ChartMarker } from './Chart'
+import { copyText, ephemerisText, fileSafe, provenance } from './exportData'
 import { InterestingBadge, VettingBadge } from './Score'
+import { StarExport } from './StarExport'
 import { TransitByTransit } from './TransitByTransit'
 
 /** Candidate colours: the first three categorical slots, validated together on the app's dark surface. */
@@ -96,6 +98,10 @@ function TransitReport({ result }: { result: TransitResult }) {
     return max > 0 ? result.periodogram.y.map((v) => v / max) : result.periodogram.y
   }, [result])
 
+  const base = `${fileSafe(result.starName)}_TIC${result.ticId}`
+  const exportAs = (name: string, what: string, columns: [string, string]): ChartExport =>
+    ({ fileName: `${base}_${name}`, comments: provenance(result, what), columns })
+
   const periodMarkers: ChartMarker[] = [
     ...result.knownPlanets
       .filter((k) => k.periodDays && k.status !== 'out-of-range' && k.status !== 'no-period')
@@ -117,6 +123,16 @@ function TransitReport({ result }: { result: TransitResult }) {
           })}{' '}
           <Link to={`/star/${result.starId}`}>{t('transit.open_system')}</Link>
         </p>
+        <div className="transit-actions">
+          <StarExport result={result} />
+          <a href={`https://exofop.ipac.caltech.edu/tess/target.php?id=${result.ticId}`} target="_blank" rel="noopener noreferrer">
+            ExoFOP ↗
+          </a>
+          <a href={`https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html?searchQuery=${encodeURIComponent(`TIC ${result.ticId}`)}`}
+            target="_blank" rel="noopener noreferrer">
+            MAST ↗
+          </a>
+        </div>
       </header>
 
       <section className="transit-section">
@@ -152,6 +168,7 @@ function TransitReport({ result }: { result: TransitResult }) {
           formatX={(v) => number(v, 1)}
           formatY={(v) => number(v, 4)}
           height={280}
+          exportAs={exportAs('light-curve', 'detrended light curve in 10-minute bins', ['time_btjd', 'flux'])}
         />
       </section>
 
@@ -167,6 +184,7 @@ function TransitReport({ result }: { result: TransitResult }) {
           yLabel={t('transit.power_axis')}
           formatX={(v) => number(v, v < 1 ? 2 : 1)}
           formatY={(v) => number(v, 2)}
+          exportAs={exportAs('periodogram', 'BLS periodogram, power relative to the highest peak', ['period_days', 'relative_power'])}
         />
         <p className="legend small">
           <span className="legend__swatch legend__swatch--dashed" style={{ borderColor: KNOWN_COLOR }} /> {t('transit.legend_known')}
@@ -198,7 +216,8 @@ function TransitReport({ result }: { result: TransitResult }) {
         )}
         <div className="candidates">
           {result.candidates.map((c, i) => (
-            <CandidateCard key={i} index={i} candidate={c} number={number} />
+            <CandidateCard key={i} index={i} result={result} candidate={c} number={number}
+              exportAs={exportAs(`candidate${i + 1}`, `candidate ${i + 1}`, ['phase', 'flux'])} />
           ))}
         </div>
       </section>
@@ -208,8 +227,16 @@ function TransitReport({ result }: { result: TransitResult }) {
   )
 }
 
-function CandidateCard({ index, candidate: c, number }: { index: number; candidate: TransitCandidate; number: (v: number, d?: number) => string }) {
+function CandidateCard({ index, result, candidate: c, number, exportAs }: {
+  index: number; result: TransitResult; candidate: TransitCandidate; number: (v: number, d?: number) => string; exportAs: ChartExport
+}) {
   const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  const copyEphemeris = async () => {
+    await copyText(ephemerisText(result, index))
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
   const color = CANDIDATE_COLORS[index % 3]
   // Zoom on the transit: three durations either side, within the full phase range.
   const window = Math.min(0.5, Math.max(0.05, (3 * c.durationHours) / 24 / c.periodDays))
@@ -237,6 +264,7 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
         yLabel={t('transit.flux_axis')}
         formatX={(v) => number(v, 2)}
         formatY={(v) => number(v, 4)}
+        exportAs={{ ...exportAs, fileName: `${exportAs.fileName}_folded` }}
       />
       <table className="candidate-card__table">
         <tbody>
@@ -249,9 +277,15 @@ function CandidateCard({ index, candidate: c, number }: { index: number; candida
           <tr><th>{t('transit.first_transit')}</th><td>BTJD {number(c.epochBtjd, 3)}</td></tr>
         </tbody>
       </table>
+      <div className="candidate-card__actions">
+        <button type="button" className="small-button" onClick={copyEphemeris}>
+          {copied ? `✓ ${t('export.copied')}` : t('export.copy_ephemeris')}
+        </button>
+        <span className="muted small" aria-live="polite">{copied ? t('export.copied_help') : ''}</span>
+      </div>
       {c.vettingScore != null && !c.secondaryEclipseOf && <VettingBadge score={c.vettingScore} />}
       {c.interesting && <p className="interesting-note">{t('transit.interesting_help')}</p>}
-      {(c.transits?.length ?? 0) > 0 && <TransitByTransit cutouts={c.transits!} durationHours={c.durationHours} color={color} />}
+      {(c.transits?.length ?? 0) > 0 && <TransitByTransit cutouts={c.transits!} durationHours={c.durationHours} color={color} exportAs={exportAs} />}
       {c.vettingScore == null && c.transitsObserved != null && !c.secondaryEclipseOf && (
         <p className="vetting-badge">
           <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { fetchTransitIndex } from '../api'
 import type { CandidateSummary, TransitIndexEntry } from '../types'
+import { saveFile, toCsv } from './exportData'
 import { InterestingBadge, ScoreCell, SortableHeader } from './Score'
 import { useNumber, useSorted, type Column } from './useTable'
 
@@ -59,6 +60,29 @@ export default function CandidatesPage() {
   const { sorted, sort, choose } = useSorted(filtered, columns, { key: 'score', direction: 'desc' })
   const interestingCount = rows.filter((r) => r.interesting).length
 
+  // The rows as shown: same filters, same order. Machine-friendly column names; the filters in the comments.
+  const exportCsv = () => {
+    const models = [...new Set((entries ?? []).map((e) => e.vettingModel).filter(Boolean))].join(' ') || 'none'
+    const comments = [
+      'Exoplanet Hunter Transit Lab: all candidates',
+      'Source: https://exoplanethunter.com/astro3d/transit/candidates',
+      `Filters: status=${status}; interesting only=${interestingOnly}; star search="${deferredQuery.trim()}"; ${sorted.length} of ${rows.length} candidates`,
+      `Vetting model: ${models}; exported: ${new Date().toISOString()}`,
+      'vetting_score is the model probability of a planet, not a confirmation',
+    ]
+    const header = ['star_id', 'star', 'candidate', 'period_days', 'depth_ppm', 'duration_hours', 'snr', 'transits_observed',
+      'clean_transits', 'vetting_score', 'interesting', 'matched_planet', 'secondary_eclipse_of', 'url']
+    const data = sorted.map((r) => [
+      r.starId, r.starName, r.index + 1, r.periodDays, r.depthPpm, r.durationHours, r.snr, r.transitsObserved, r.cleanTransits,
+      r.secondaryEclipseOf ? null : r.vettingScore, r.interesting, r.matchedPlanet, r.secondaryEclipseOf,
+      `https://exoplanethunter.com/astro3d/transit/${r.starId}#candidate-${r.index + 1}`,
+    ])
+    saveFile('transit-lab-candidates.csv', toCsv(header, data, comments), 'text/csv').catch((e: unknown) => {
+      const message = e instanceof Error ? e.message : String(e)
+      if (!/cancel/i.test(message)) setError(message)
+    })
+  }
+
   const identity = (r: Row) =>
     r.matchedPlanet
       ? t('transit.matches', { planet: r.matchedPlanet })
@@ -100,7 +124,12 @@ export default function CandidatesPage() {
             </label>
           </div>
 
-          <p className="muted small">{t('transit.n_rows', { count: sorted.length })}</p>
+          <div className="transit-actions">
+            <span className="muted small">{t('transit.n_rows', { count: sorted.length })}</span>
+            {sorted.length > 0 && (
+              <button type="button" className="small-button" onClick={exportCsv}>⤓ {t('export.table_csv')}</button>
+            )}
+          </div>
 
           {interestingOnly && interestingCount === 0 ? (
             <p className="muted">{t('transit.none_interesting')}</p>

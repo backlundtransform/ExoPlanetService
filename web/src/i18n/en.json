@@ -127,6 +127,22 @@
     "pan_left": "Move left",
     "pan_right": "Move right",
     "reset": "Show all",
-    "keys": "Drag to zoom in. Plus and minus zoom, arrow keys move, Escape shows all."
+    "keys": "Drag to zoom in. Plus and minus zoom, arrow keys move, Escape shows all.",
+    "download": "Download",
+    "data_csv": "Data (CSV)"
+  },
+  "export": {
+    "button": "Export",
+    "light_curve": "Light curve (CSV)",
+    "periodogram": "Periodogram (CSV)",
+    "candidates": "Candidate table (CSV)",
+    "folded": "Folded curve per candidate (CSV)",
+    "transits": "Transit by transit (CSV)",
+    "json": "Everything (JSON)",
+    "failed": "Export failed: {{message}}",
+    "copy_ephemeris": "Copy ephemeris",
+    "copied": "Copied",
+    "copied_help": "Period, epoch (BTJD and BJD), duration and depth are on the clipboard.",
+    "table_csv": "Download as CSV"
   }
 }

@@ -204,6 +204,21 @@ All charts in the app zoom on the x axis: drag across a chart to zoom in, Ctrl +
 pinch to zoom, Shift + drag (or one finger on a phone, once zoomed) to move, double-click to
 show everything. Clicking a transit tick under the light curve zooms to that transit.
 
+Everything can be exported, in the browser from the result already loaded (no extra requests):
+
+- **Export** on a star's page saves the light curve, the periodogram, the candidate table, the
+  folded curves and the transit-by-transit cut-outs as CSV, or the whole result as JSON (the same
+  as `/api/v2/Transits/{id}`). Each chart's ⤓ menu saves that chart as PNG, SVG or CSV.
+- Every CSV starts with `#` comment lines: star and TIC id, sectors, source URL, analysis
+  version, vetting model, when the result was made and when it was exported. Times are BTJD
+  (BJD − 2457000).
+- **Copy ephemeris** on a candidate card puts period, epoch (BTJD and BJD), duration, depth and
+  SNR on the clipboard as text.
+- The list of all candidates downloads as CSV with the filters and order that are chosen.
+- The star's page links to ExoFOP and MAST by TIC id.
+- In the Android app a file is written to the app's cache and handed to the share sheet
+  (`@capacitor/filesystem`, `@capacitor/share`), since a download link does nothing there.
+
 When a change to the analysis or the engine would change the results, bump
 `TransitAnalyzer.Version`. The next run then analyses every star again, because a result with
 an older version is never reused.

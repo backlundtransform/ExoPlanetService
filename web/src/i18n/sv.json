@@ -127,6 +127,22 @@
     "pan_left": "Flytta vänster",
     "pan_right": "Flytta höger",
     "reset": "Visa allt",
-    "keys": "Dra för att zooma in. Plus och minus zoomar, piltangenterna flyttar, Escape visar allt."
+    "keys": "Dra för att zooma in. Plus och minus zoomar, piltangenterna flyttar, Escape visar allt.",
+    "download": "Ladda ner",
+    "data_csv": "Data (CSV)"
+  },
+  "export": {
+    "button": "Exportera",
+    "light_curve": "Ljuskurva (CSV)",
+    "periodogram": "Periodogram (CSV)",
+    "candidates": "Kandidattabell (CSV)",
+    "folded": "Vikt kurva per kandidat (CSV)",
+    "transits": "Transit för transit (CSV)",
+    "json": "Allt (JSON)",
+    "failed": "Exporten misslyckades: {{message}}",
+    "copy_ephemeris": "Kopiera efemeris",
+    "copied": "Kopierat",
+    "copied_help": "Period, epok (BTJD och BJD), varaktighet och djup finns i urklipp.",
+    "table_csv": "Ladda ner som CSV"
   }
 }
