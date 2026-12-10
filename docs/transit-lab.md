@@ -88,7 +88,7 @@ Optional settings are `Transit__Refresh__Interval` (default `1.00:00:00`) and
 ## The analysis
 
 The search uses `TransitDetectionPipeline` from the NuGet package
-[CSharpNumerics.Engines](https://www.nuget.org/packages/CSharpNumerics.Engines) (1.1.0), wrapped
+[CSharpNumerics.Engines](https://www.nuget.org/packages/CSharpNumerics.Engines) (1.4.0), wrapped
 by [`TransitAnalyzer`](../src/ExoplanetHunter.Transit/TransitAnalyzer.cs).
 
 1. **Clean.** Read `PDCSAP_FLUX` from each sector. Keep only points with `QUALITY = 0` and finite
@@ -106,6 +106,14 @@ by [`TransitAnalyzer`](../src/ExoplanetHunter.Transit/TransitAnalyzer.cs).
    as long ones. For each trial period, BLS finds the box-shaped dip that best fits the folded
    curve. The strongest period is then refined on a finer grid of 400 frequencies around the
    peak.
+
+   Only dips count: a box brighter than the rest of the curve scores nothing (from analysis
+   version 9). The BLS signal residue is two-sided, and once the dips of stellar variability
+   are masked (step 7) its bright half is left. Before version 9 a search could lock on to that
+   bright half, report a negative depth and stop, before a weaker transit was reached. LTT 1445
+   A b was lost this way when TESS sector 109 was added: the variability at 1.4 days (probably
+   the companions LTT 1445 B and C, in the same pixels) left a brightening stronger than b's
+   transits.
 
    Requiring at least two transits in the data is what sets the longest period.
 5. **Fit.** At the best period, fit the transit epoch, depth, duration and radius ratio Rp/R★,
