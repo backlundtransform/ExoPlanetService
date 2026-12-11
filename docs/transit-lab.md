@@ -219,6 +219,20 @@ Everything can be exported, in the browser from the result already loaded (no ex
 - In the Android app a file is written to the app's cache and handed to the share sheet
   (`@capacitor/filesystem`, `@capacitor/share`), since a download link does nothing there.
 
+The analysed stars are also on the star map:
+
+- On the start page, the sidebar's **Transit Lab stars** layer colours every analysed star blue,
+  and gold with a pulsing ring when it has an interesting candidate. Clicking a coloured star
+  opens its analysis. The layer is in the URL (`/?layer=transit`), and `&focus=<starId>` turns
+  the sky to a star: **Show on the map** on a star's page links there.
+- `/transit?view=map` shows the same stars on the sky instead of in the table, with the same
+  search and filter, and the rest of the catalogue faint.
+- The 3D system view links to the analysis with the star's top unmatched score.
+
+`index.json` carries each star's right ascension (hours), declination (degrees) and distance
+(parsecs). For catalogue stars they come from the catalogue when the index is rebuilt; the map
+uses them for stars that are not in the catalogue.
+
 When a change to the analysis or the engine would change the results, bump
 `TransitAnalyzer.Version`. The next run then analyses every star again, because a result with
 an older version is never reused.

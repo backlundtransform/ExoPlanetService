@@ -20,12 +20,12 @@ import {
 interface ExoplanetSystemProps {
   system: StarSystem
   onBack: () => void
-  /** Link to the star's Transit Lab analysis, when there is one. */
-  transitLink?: string
+  /** The star's Transit Lab analysis, when there is one: link, highest unmatched planet score, interesting candidate. */
+  transit?: { link: string; topScore: number | null; interesting: boolean }
 }
 
-export const ExoplanetSystem: React.FC<ExoplanetSystemProps> = ({ system, onBack, transitLink }) => {
-  const { t } = useTranslation()
+export const ExoplanetSystem: React.FC<ExoplanetSystemProps> = ({ system, onBack, transit }) => {
+  const { t, i18n } = useTranslation()
   const [hoveredPlanet, setHoveredPlanet] = useState<PlanetData | null>(null)
   const [hoveredStar, setHoveredStar] = useState(false)
   const { star, planets } = system
@@ -41,8 +41,17 @@ export const ExoplanetSystem: React.FC<ExoplanetSystemProps> = ({ system, onBack
       <button className="back-button" onClick={onBack}>
         ← {t('app.back_to_map')}
       </button>
-      {transitLink && (
-        <Link className="transit-link" to={transitLink}>🔭 {t('transit.title')}</Link>
+      {transit && (
+        <Link className={`transit-link${transit.interesting ? ' transit-link--interesting' : ''}`} to={transit.link}
+          title={transit.topScore != null ? t('transit.top_score_help') : undefined}>
+          🔭 {t('transit.title')}
+          {transit.topScore != null && (
+            <span className="transit-link__score">
+              {' · '}{t('map.top_score', { score: transit.topScore.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
+            </span>
+          )}
+          {transit.interesting && <> · ★ {t('transit.interesting')}</>}
+        </Link>
       )}
 
       {hoveredPlanet && (

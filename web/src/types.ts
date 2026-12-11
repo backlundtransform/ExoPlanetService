@@ -85,6 +85,10 @@ export interface TransitIndexEntry {
   topUnmatchedScore?: number | null
   interestingCandidates?: number
   candidateList?: CandidateSummary[]
+  /** Right ascension (hours), declination (degrees), distance (parsecs), for the star map. */
+  ra?: number | null
+  dec?: number | null
+  distance?: number | null
 }
 
 /** One candidate in short, in the index: index is its place in the star's result. */

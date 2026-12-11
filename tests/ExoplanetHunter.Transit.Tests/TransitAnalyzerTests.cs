@@ -88,6 +88,13 @@ public sealed class TransitAnalyzerTests
         Assert.AreEqual(3.12346, entry.CandidateList[0].PeriodDays);
         Assert.AreEqual(2, entry.CandidateList[2].Index);
         Assert.IsTrue(entry.CandidateList[2].Interesting);
+        Assert.IsNull(entry.Ra);
+
+        var placed = TransitIndexEntry.From(result, new Star { Id = 7, Name = "Test", Ra = 14.5, Dec = -60.8, Distance = 1.3 });
+        Assert.AreEqual(14.5, placed.Ra);
+        Assert.AreEqual(-60.8, placed.Dec);
+        Assert.AreEqual(1.3, placed.Distance);
+        Assert.AreEqual(0.81, placed.TopUnmatchedScore);
     }
 
     [TestMethod]

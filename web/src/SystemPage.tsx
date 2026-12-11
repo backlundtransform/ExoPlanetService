@@ -21,7 +21,7 @@ export default function SystemPage() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const transitIndex = useTransitIndex()
-  const hasTransit = transitIndex?.some((e) => e.starId === starId) ?? false
+  const transitEntry = transitIndex?.find((e) => e.starId === starId)
 
   useEffect(() => {
     if (!Number.isInteger(starId)) {
@@ -48,7 +48,11 @@ export default function SystemPage() {
   if (state.status === 'ready') {
     return (
       <Suspense fallback={<p className="page-message">{t('app.loading')}</p>}>
-        <ExoplanetSystem system={state.system} onBack={() => navigate('/')} transitLink={hasTransit ? `/transit/${starId}` : undefined} />
+        <ExoplanetSystem system={state.system} onBack={() => navigate('/')} transit={transitEntry && {
+          link: `/transit/${starId}`,
+          topScore: transitEntry.topUnmatchedScore ?? null,
+          interesting: (transitEntry.interestingCandidates ?? 0) > 0,
+        }} />
       </Suspense>
     )
   }

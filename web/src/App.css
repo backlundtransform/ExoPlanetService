@@ -899,3 +899,85 @@
   font-weight: 600;
 }
 
+
+/* ---------- Transit Lab on the star map ---------- */
+
+.transit-note {
+  margin-top: 4px;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 8px;
+}
+
+.map-legend__dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  vertical-align: baseline;
+}
+
+.map-legend__dot--pulse {
+  box-shadow: 0 0 0 0 rgb(210 153 34 / 0.7);
+  animation: map-pulse 1.6s ease-out infinite;
+}
+
+@keyframes map-pulse {
+  to {
+    box-shadow: 0 0 0 7px rgb(210 153 34 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-legend__dot--pulse {
+    animation: none;
+  }
+}
+
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.view-toggle button {
+  padding: 6px 12px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.view-toggle button + button {
+  border-left: 1px solid var(--border);
+}
+
+.view-toggle button[aria-pressed='true'] {
+  background-color: var(--panel-raised);
+  color: var(--text);
+}
+
+.transit-map {
+  position: relative;
+  display: flex;
+  height: min(70vh, 640px);
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.transit-link__score {
+  color: var(--muted);
+}
+
+.transit-link--interesting {
+  border-color: var(--interesting);
+}

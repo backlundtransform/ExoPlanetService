@@ -119,7 +119,12 @@
     "odd_even_help": "A planet gives the same depth in both; an eclipsing binary at twice the period gives two different depths.",
     "odd": "Odd",
     "even": "Even",
-    "binned": "median"
+    "binned": "median",
+    "view": "View",
+    "view_list": "List",
+    "view_map": "Map",
+    "map_help": "{{count}} stars in colour. Drag to turn the sky, scroll to zoom; click a coloured star to open its analysis.",
+    "show_on_map": "Show on the map"
   },
   "chart": {
     "zoom_in": "Zoom in",
@@ -144,5 +149,14 @@
     "copied": "Copied",
     "copied_help": "Period, epoch (BTJD and BJD), duration and depth are on the clipboard.",
     "table_csv": "Download as CSV"
+  },
+  "map": {
+    "transit_layer": "Transit Lab stars ({{count}})",
+    "legend_analysed": "searched by Transit Lab",
+    "legend_interesting": "with an interesting candidate ({{count}})",
+    "legend_interesting_short": "with an interesting candidate",
+    "layer_help": "Click a coloured star to open its analysis.",
+    "transit_summary": "Transit Lab: {{found}} of {{known}} known planets found",
+    "top_score": "top score {{score}}"
   }
 }
