@@ -49,6 +49,10 @@ interface ChartProps {
   zoomable?: boolean
   /** Offer PNG, SVG and CSV downloads of the chart; comments go at the top of the CSV. */
   exportAs?: ChartExport
+  /** Zoom to start with, e.g. from a shared link (x range in data units). */
+  initialView?: [number, number] | null
+  /** Called when the zoom changes; null when everything is shown. */
+  onViewChange?: (view: [number, number] | null) => void
 }
 
 export interface ChartExport {
@@ -80,7 +84,7 @@ type Range = [number, number]
  */
 export function Chart({
   ariaLabel, series, markers = [], bands = [], xLabel, yLabel, xLog = false, xDomain, height = 240,
-  formatX, formatY, zoomable = true, exportAs,
+  formatX, formatY, zoomable = true, exportAs, initialView = null, onViewChange,
 }: ChartProps) {
   const { t } = useTranslation()
   const container = useRef<HTMLDivElement>(null)
@@ -90,7 +94,7 @@ export function Chart({
   // 0 until measured, so an unmeasured chart never widens its container.
   const [width, setWidth] = useState(0)
   const [hover, setHover] = useState<{ series: number; index: number } | null>(null)
-  const [view, setView] = useState<Range | null>(null)
+  const [view, setView] = useState<Range | null>(zoomable ? initialView : null)
   const [selection, setSelection] = useState<Range | null>(null) // screen px within the plot
   const gesture = useRef<
     | { kind: 'select'; startPx: number }
@@ -135,6 +139,14 @@ export function Chart({
   }
 
   const visible = view ?? full
+
+  // Report zoom changes (not the first render: that is the initial view the caller gave).
+  const reported = useRef(view)
+  useEffect(() => {
+    if (reported.current === view) return
+    reported.current = view
+    onViewChange?.(view)
+  }, [view, onViewChange])
 
   /** Keeps a range inside the full range and no narrower than the minimum span (axis units in, data units out). */
   const clamp = (a0: number, a1: number): Range | null => {

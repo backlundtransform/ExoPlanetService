@@ -938,32 +938,6 @@
   }
 }
 
-.view-toggle {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.view-toggle button {
-  padding: 6px 12px;
-  border: none;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.view-toggle button + button {
-  border-left: 1px solid var(--border);
-}
-
-.view-toggle button[aria-pressed='true'] {
-  background-color: var(--panel-raised);
-  color: var(--text);
-}
-
 .transit-map {
   position: relative;
   display: flex;
@@ -980,4 +954,93 @@
 
 .transit-link--interesting {
   border-color: var(--interesting);
+}
+
+/* ---------- Transit Lab: shared layout, states, about ---------- */
+
+.transit-page__site {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.transit-page__site a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.transit-page__site a:hover {
+  color: var(--text);
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0;
+}
+
+.state p {
+  margin: 0;
+}
+
+.state--empty {
+  display: block;
+}
+
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.about-page {
+  line-height: 1.55;
+}
+
+.about-page .transit-section {
+  max-width: 760px;
+}
+
+.about-steps li,
+.about-limits li {
+  margin-bottom: 6px;
+}
+
+.about-metrics {
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+}
+
+.about-metrics th,
+.about-metrics td {
+  padding: 4px 14px 4px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-metrics td:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.about-links {
+  padding-left: 18px;
 }

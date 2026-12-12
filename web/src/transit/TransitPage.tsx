@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ApiError, fetchTransit } from '../api'
@@ -6,6 +6,9 @@ import type { KnownPlanetStatus, TransitCandidate, TransitResult } from '../type
 import { Chart, type ChartExport, type ChartMarker } from './Chart'
 import { copyText, ephemerisText, fileSafe, provenance } from './exportData'
 import { InterestingBadge, VettingBadge } from './Score'
+import { Empty, Loading, LoadError } from './States'
+import { TransitHeader } from './TransitHeader'
+import { formatRange, parseRange, readUrlParam, replaceUrlParams } from './urlState'
 import { StarExport } from './StarExport'
 import { TransitByTransit } from './TransitByTransit'
 
@@ -29,6 +32,7 @@ export default function TransitPage() {
   const { t } = useTranslation()
   const { id } = useParams()
   const [state, setState] = useState<State>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -41,7 +45,7 @@ export default function TransitPage() {
         else setState({ status: 'error', message: error instanceof Error ? error.message : String(error) })
       })
     return () => controller.abort()
-  }, [id])
+  }, [id, attempt])
 
   useEffect(() => {
     if (state.status === 'ready') document.title = `${state.result.starName} · Transit Lab · Exoplanet Hunter`
@@ -49,11 +53,15 @@ export default function TransitPage() {
 
   if (state.status !== 'ready') {
     return (
-      <div className="page-message">
-        {state.status === 'loading' && <p>{t('app.loading')}</p>}
-        {state.status === 'missing' && <p>{t('transit.not_analysed')}</p>}
-        {state.status === 'error' && <p className="error">{t('app.error', { message: state.message })}</p>}
-        <Link to="/transit">← {t('transit.title')}</Link>
+      <div className="transit-page">
+        <TransitHeader active={null} title={state.status === 'loading' ? '…' : t('transit.star')} />
+        {state.status === 'loading' && <Loading />}
+        {state.status === 'missing' && (
+          <Empty>
+            {t('transit.not_analysed')} <Link to="/transit">{t('transit.see_analysed')}</Link>
+          </Empty>
+        )}
+        {state.status === 'error' && <LoadError message={state.message} onRetry={() => setAttempt((n) => n + 1)} />}
       </div>
     )
   }
@@ -66,6 +74,27 @@ function TransitReport({ result }: { result: TransitResult }) {
   const { hash } = useLocation()
   const number = (value: number, digits = 0) =>
     value.toLocaleString(i18n.language, { maximumFractionDigits: digits, minimumFractionDigits: digits })
+
+  // Zoom and the chosen transit are kept in the URL (lc, pg, transit), so the view can be shared.
+  // They are read once, when the report opens; written a moment after each change.
+  const initial = useRef({
+    lc: parseRange(readUrlParam('lc')),
+    pg: parseRange(readUrlParam('pg')),
+    transit: readUrlParam('transit'),
+  })
+  const timers = useRef(new Map<string, number>())
+  const writeParam = useCallback((key: string, value: string | null) => {
+    window.clearTimeout(timers.current.get(key))
+    timers.current.set(key, window.setTimeout(() => replaceUrlParams({ [key]: value }), 300))
+  }, [])
+  const onLightCurveView = useCallback((v: [number, number] | null) => writeParam('lc', formatRange(v)), [writeParam])
+  const onPeriodogramView = useCallback((v: [number, number] | null) => writeParam('pg', formatRange(v)), [writeParam])
+  const [copied, setCopied] = useState(false)
+  const copyLink = async () => {
+    await copyText(window.location.href)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 2000)
+  }
 
   // A link such as /transit/12#candidate-2 (from the list of all candidates) opens at that card.
   useEffect(() => {
@@ -111,9 +140,7 @@ function TransitReport({ result }: { result: TransitResult }) {
 
   return (
     <div className="transit-page">
-      <header className="transit-page__header">
-        <Link to="/transit">← {t('transit.title')}</Link>
-        <h1>{result.starName}</h1>
+      <TransitHeader active={null} title={result.starName}>
         <p className="muted">
           {t('transit.observed', {
             mission: result.mission,
@@ -126,6 +153,9 @@ function TransitReport({ result }: { result: TransitResult }) {
         <div className="transit-actions">
           <StarExport result={result} />
           <Link to={`/?layer=transit&focus=${result.starId}`}>✦ {t('transit.show_on_map')}</Link>
+          <button type="button" className="small-button" onClick={copyLink} title={t('transit.copy_link_help')}>
+            {copied ? `✓ ${t('export.copied')}` : `🔗 ${t('transit.copy_link')}`}
+          </button>
           <a href={`https://exofop.ipac.caltech.edu/tess/target.php?id=${result.ticId}`} target="_blank" rel="noopener noreferrer">
             ExoFOP ↗
           </a>
@@ -134,7 +164,7 @@ function TransitReport({ result }: { result: TransitResult }) {
             MAST ↗
           </a>
         </div>
-      </header>
+      </TransitHeader>
 
       <section className="transit-section">
         <h2>{t('transit.known_planets')}</h2>
@@ -169,6 +199,8 @@ function TransitReport({ result }: { result: TransitResult }) {
           formatX={(v) => number(v, 1)}
           formatY={(v) => number(v, 4)}
           height={280}
+          initialView={initial.current.lc}
+          onViewChange={onLightCurveView}
           exportAs={exportAs('light-curve', 'detrended light curve in 10-minute bins', ['time_btjd', 'flux'])}
         />
       </section>
@@ -185,6 +217,8 @@ function TransitReport({ result }: { result: TransitResult }) {
           yLabel={t('transit.power_axis')}
           formatX={(v) => number(v, v < 1 ? 2 : 1)}
           formatY={(v) => number(v, 2)}
+          initialView={initial.current.pg}
+          onViewChange={onPeriodogramView}
           exportAs={exportAs('periodogram', 'BLS periodogram, power relative to the highest peak', ['period_days', 'relative_power'])}
         />
         <p className="legend small">
@@ -218,6 +252,8 @@ function TransitReport({ result }: { result: TransitResult }) {
         <div className="candidates">
           {result.candidates.map((c, i) => (
             <CandidateCard key={i} index={i} result={result} candidate={c} number={number}
+              initialTransit={transitParam(initial.current.transit, i)}
+              onSelectTransit={(n) => writeParam('transit', n === null ? null : `${i + 1}.${n + 1}`)}
               exportAs={exportAs(`candidate${i + 1}`, `candidate ${i + 1}`, ['phase', 'flux'])} />
           ))}
         </div>
@@ -228,8 +264,15 @@ function TransitReport({ result }: { result: TransitResult }) {
   )
 }
 
-function CandidateCard({ index, result, candidate: c, number, exportAs }: {
+/** The transit (0-based number) a `transit=<candidate>.<transit>` parameter picks for candidate `index`, if any. */
+function transitParam(value: string | null, index: number): number | null {
+  const [candidate, transit] = (value ?? '').split('.').map(Number)
+  return candidate === index + 1 && Number.isInteger(transit) && transit >= 1 ? transit - 1 : null
+}
+
+function CandidateCard({ index, result, candidate: c, number, exportAs, initialTransit, onSelectTransit }: {
   index: number; result: TransitResult; candidate: TransitCandidate; number: (v: number, d?: number) => string; exportAs: ChartExport
+  initialTransit: number | null; onSelectTransit: (number: number | null) => void
 }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
@@ -286,7 +329,8 @@ function CandidateCard({ index, result, candidate: c, number, exportAs }: {
       </div>
       {c.vettingScore != null && !c.secondaryEclipseOf && <VettingBadge score={c.vettingScore} />}
       {c.interesting && <p className="interesting-note">{t('transit.interesting_help')}</p>}
-      {(c.transits?.length ?? 0) > 0 && <TransitByTransit cutouts={c.transits!} durationHours={c.durationHours} color={color} exportAs={exportAs} />}
+      {(c.transits?.length ?? 0) > 0 && <TransitByTransit cutouts={c.transits!} durationHours={c.durationHours} color={color} exportAs={exportAs}
+        initialTransit={initialTransit} onSelectTransit={onSelectTransit} />}
       {c.vettingScore == null && c.transitsObserved != null && !c.secondaryEclipseOf && (
         <p className="vetting-badge">
           <span className="vetting-badge__label">{t('transit.vetting_score')}</span>{' '}

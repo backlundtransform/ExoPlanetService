@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TransitCutout } from '../types'
 import { Chart, type ChartExport, type ChartSeries } from './Chart'
@@ -16,14 +16,31 @@ const CELL = { width: 120, height: 64, pad: 4 }
  * it large, with every point. Below, odd and even transits are overlaid: an eclipsing binary at
  * twice the period shows two different depths.
  */
-export function TransitByTransit({ cutouts, durationHours, color, exportAs }: {
+export function TransitByTransit({ cutouts, durationHours, color, exportAs, initialTransit = null, onSelectTransit }: {
   cutouts: TransitCutout[]; durationHours: number; color: string
   /** Base file name and CSV comments for the charts' downloads. */
   exportAs?: ChartExport
+  /** Transit (its number from the first, 0-based) to open with, e.g. from a shared link. */
+  initialTransit?: number | null
+  /** Called with the chosen transit's number, or null when none is chosen. */
+  onSelectTransit?: (number: number | null) => void
 }) {
   const { t } = useTranslation()
   const number = useNumber()
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelectedIndex] = useState<number | null>(() => {
+    const i = cutouts.findIndex((c) => c.number === initialTransit)
+    return i >= 0 ? i : null
+  })
+  // A shared link to a transit opens the section once; after that it opens and closes as usual.
+  const details = useRef<HTMLDetailsElement>(null)
+  const openAtStart = useRef(selected !== null)
+  useEffect(() => {
+    if (openAtStart.current && details.current) details.current.open = true
+  }, [])
+  const setSelected = (i: number | null) => {
+    setSelectedIndex(i)
+    onSelectTransit?.(i === null ? null : cutouts[i].number)
+  }
 
   const yRange = useMemo(() => robustRange(cutouts.flatMap((c) => c.points.y)), [cutouts])
   const xHalf = useMemo(() => Math.max(...cutouts.flatMap((c) => c.points.x.map(Math.abs)), 1), [cutouts])
@@ -55,7 +72,7 @@ export function TransitByTransit({ cutouts, durationHours, color, exportAs }: {
   const chosen = selected === null ? null : cutouts[selected]
 
   return (
-    <details className="transit-by-transit">
+    <details className="transit-by-transit" ref={details}>
       <summary>{t('transit.transits_title', { count: cutouts.length })}</summary>
       <p className="muted small">{t('transit.transits_help')}</p>
       <div className="transit-grid">
