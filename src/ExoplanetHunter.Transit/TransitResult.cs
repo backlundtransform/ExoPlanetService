@@ -1,3 +1,5 @@
+using ExoplanetHunter.Domain.Catalog;
+
 namespace ExoplanetHunter.Transit;
 
 /// <summary>
@@ -138,6 +140,18 @@ public sealed record TransitIndexEntry(int StarId, string StarName, long TicId, 
 
     /// <summary>Every candidate in short, for the app's list of all candidates.</summary>
     public IReadOnlyList<CandidateSummary> CandidateList { get; init; } = [];
+
+    /// <summary>
+    /// Right ascension in hours, declination in degrees and distance in parsecs (the catalogue's
+    /// units), so the app's star map can place the star; null when unknown.
+    /// </summary>
+    public double? Ra { get; init; }
+    public double? Dec { get; init; }
+    public double? Distance { get; init; }
+
+    /// <summary>The index entry of one result, with the star's position from the catalogue when given.</summary>
+    public static TransitIndexEntry From(TransitResult r, Star? star) =>
+        From(r) with { Ra = star?.Ra, Dec = star?.Dec, Distance = star?.Distance };
 
     /// <summary>The index entry of one result.</summary>
     public static TransitIndexEntry From(TransitResult r)

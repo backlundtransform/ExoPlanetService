@@ -133,24 +133,30 @@ startsidan, och listan sorterar på betyg.
 
 **CLI och data**
 
-- [ ] `TransitIndexEntry`: RA, Dec och avstånd, så att stjärnor utanför katalogen kan placeras.
-      För katalogens stjärnor läggs `ra`, `dec` och `sy_dist` till i frågan mot `pscomppars` i
-      `TicLookup` (som i dag bara hämtar TIC-id). För TOI-kandidaterna i ML-fas 5 läggs `ra`,
-      `dec` och `st_dist` till i frågan mot `toi`-tabellen i `ToiClient`
+- [x] `TransitIndexEntry`: RA, Dec och avstånd, så att stjärnor utanför katalogen kan placeras.
+      För katalogens stjärnor hämtas de ur `catalog.json.gz`, som CLI:t redan läser, när indexet
+      byggs om varje körning: inga nya anrop och ingen omanalys. (Planen var `pscomppars` i
+      `TicLookup`, men katalogen har samma värden.) Webben placerar en stjärna som saknas i
+      katalogen med indexets position
+- [ ] För TOI-kandidaterna i ML-fas 5: `ra`, `dec` och `st_dist` i frågan mot `toi`-tabellen i
+      `ToiClient` (de stjärnorna finns inte i katalogen)
 
 **Webb**
 
-- [ ] Stjärnkartan: lagret "Transit Lab" (filter i sidopanelen) markerar stjärnor med resultat.
+- [x] Stjärnkartan: lagret "Transit Lab" (filter i sidopanelen) markerar stjärnor med resultat.
       Stjärnor med intressanta kandidater får en egen färg och en pulserande ring. Klick öppnar
       Transit Lab-sidan direkt
-- [ ] `/transit` får kartan som alternativ till listan (växla mellan "Karta" och "Lista"), med
+- [x] `/transit` får kartan som alternativ till listan (växla mellan "Karta" och "Lista"), med
       samma filter. Kartan återanvänder `StarMap` med en ny prop för markerade stjärnor och deras
       färg
-- [ ] Stjärnsidan i Transit Lab: knappen "Visa på kartan" flyger dit på kartan
-- [ ] Systemvyn (`/star/:id`) visar redan om Transit Lab har en analys; den får också högsta
+- [x] Stjärnsidan i Transit Lab: knappen "Visa på kartan" flyger dit på kartan
+      (`/?layer=transit&focus=<starId>`)
+- [x] Systemvyn (`/star/:id`) visar redan om Transit Lab har en analys; den får också högsta
       betyget
-- [ ] Prestanda: kartan klarar dagens ~6 500 stjärnor. Med tusentals TOI-stjärnor i fas 5 kan
-      punkterna behöva ritas som ett enda `Points`-objekt i stället för ett objekt per stjärna
+- [x] Prestanda: kartan ritar redan alla stjärnor som en enda instansierad mesh (ett anrop till
+      grafikkortet), så tusentals TOI-stjärnor till kostar lite. Lagret lägger till två små
+      meshar: de markerade stjärnorna ovanpå och ringarna runt de intressanta
+- [ ] Deploy av webben
 
 **Klart när:** från startsidans karta syns vilka stjärnor Transit Lab har sökt igenom, och vilka
 som har intressanta kandidater.

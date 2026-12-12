@@ -1,14 +1,22 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { fetchTransitIndex } from '../api'
+import { useCatalog } from '../hooks/useCatalog'
 import type { TransitIndexEntry } from '../types'
 import { InterestingBadge, ScoreCell, SortableHeader } from './Score'
+import { byStarId, INTERESTING_COLOR, TRANSIT_COLOR, withTransitStars } from './transitLayer'
 import { useSorted, type Column } from './useTable'
 
-/** /transit — stars with a precomputed TESS transit search. */
+// The map pulls in three.js; the list does not need it.
+const StarMap = lazy(() => import('../StarMap'))
+
+/** /transit — stars with a precomputed TESS transit search, as a table or (`?view=map`) on the sky. */
 export default function TransitListPage() {
   const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'map' ? 'map' : 'list'
+  const setView = (v: 'map' | 'list') => setParams(v === 'map' ? { view: 'map' } : {}, { replace: true })
   const [entries, setEntries] = useState<TransitIndexEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -59,6 +67,10 @@ export default function TransitListPage() {
       {entries && (
         <>
           <div className="transit-filters">
+            <div className="view-toggle" role="group" aria-label={t('transit.view')}>
+              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>☰ {t('transit.view_list')}</button>
+              <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>✦ {t('transit.view_map')}</button>
+            </div>
             <input type="search" className="sidebar__search" placeholder={t('transit.search_star')} value={query}
               onChange={(e) => setQuery(e.target.value)} aria-label={t('transit.search_star')} />
             <label className="sidebar__filter">
@@ -67,7 +79,9 @@ export default function TransitListPage() {
             </label>
           </div>
 
-          {interestingOnly && interestingStars === 0 ? (
+          {view === 'map' ? (
+            <TransitMap entries={filtered} all={entries} />
+          ) : interestingOnly && interestingStars === 0 ? (
             <p className="muted">{t('transit.none_interesting')}</p>
           ) : sorted.length === 0 ? (
             <p className="muted">{t('transit.no_match')}</p>
@@ -98,5 +112,32 @@ export default function TransitListPage() {
         </>
       )}
     </div>
+  )
+}
+
+/** The analysed stars (after the filters) in colour on the star map; the rest of the catalogue faint. */
+function TransitMap({ entries, all }: { entries: TransitIndexEntry[]; all: TransitIndexEntry[] }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { catalog, error } = useCatalog()
+  const marked = useMemo(() => byStarId(entries), [entries])
+  const stars = useMemo(() => (catalog ? withTransitStars(catalog.stars, all) : []), [catalog, all])
+
+  if (error) return <p className="error">{t('app.error', { message: error })}</p>
+  if (!catalog) return <p className="muted">{t('app.loading')}</p>
+  return (
+    <>
+      <p className="map-legend small">
+        <span><span className="map-legend__dot" style={{ background: TRANSIT_COLOR }} /> {t('map.legend_analysed')}</span>
+        <span><span className="map-legend__dot map-legend__dot--pulse" style={{ background: INTERESTING_COLOR }} /> {t('map.legend_interesting_short')}</span>
+        <span className="muted">{t('transit.map_help', { count: entries.length })}</span>
+      </p>
+      <div className="transit-map">
+        <Suspense fallback={<p className="muted">{t('app.loading')}</p>}>
+          <StarMap stars={stars} habitableStars={catalog.habitableStars} transit={marked} dimUnmarked
+            onSelectStar={(id) => navigate(marked.has(id) ? `/transit/${id}` : `/star/${id}`)} />
+        </Suspense>
+      </div>
+    </>
   )
 }

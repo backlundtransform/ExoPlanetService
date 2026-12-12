@@ -119,7 +119,12 @@
     "odd_even_help": "En planet ger samma djup i båda; en förmörkelsedubbelstjärna vid dubbla perioden ger två olika djup.",
     "odd": "Udda",
     "even": "Jämn",
-    "binned": "median"
+    "binned": "median",
+    "view": "Visa",
+    "view_list": "Lista",
+    "view_map": "Karta",
+    "map_help": "{{count}} stjärnor i färg. Dra för att vrida himlen, scrolla för att zooma; klicka på en färgad stjärna för att öppna analysen.",
+    "show_on_map": "Visa på kartan"
   },
   "chart": {
     "zoom_in": "Zooma in",
@@ -144,5 +149,14 @@
     "copied": "Kopierat",
     "copied_help": "Period, epok (BTJD och BJD), varaktighet och djup finns i urklipp.",
     "table_csv": "Ladda ner som CSV"
+  },
+  "map": {
+    "transit_layer": "Transit Lab-stjärnor ({{count}})",
+    "legend_analysed": "genomsökt av Transit Lab",
+    "legend_interesting": "med en intressant kandidat ({{count}})",
+    "legend_interesting_short": "med en intressant kandidat",
+    "layer_help": "Klicka på en färgad stjärna för att öppna analysen.",
+    "transit_summary": "Transit Lab: {{found}} av {{known}} kända planeter hittade",
+    "top_score": "högsta betyg {{score}}"
   }
 }

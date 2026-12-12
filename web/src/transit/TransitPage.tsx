@@ -125,6 +125,7 @@ function TransitReport({ result }: { result: TransitResult }) {
         </p>
         <div className="transit-actions">
           <StarExport result={result} />
+          <Link to={`/?layer=transit&focus=${result.starId}`}>✦ {t('transit.show_on_map')}</Link>
           <a href={`https://exofop.ipac.caltech.edu/tess/target.php?id=${result.ticId}`} target="_blank" rel="noopener noreferrer">
             ExoFOP ↗
           </a>

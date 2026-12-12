@@ -127,7 +127,9 @@ var allResults = Directory.EnumerateFiles(outputDir, "*.json")
     .ToList();
 var index = allResults
     .OrderBy(r => r.StarName, StringComparer.OrdinalIgnoreCase)
-    .Select(TransitIndexEntry.From)
+    // The position comes from the catalogue every run, so results written before the field
+    // existed get it too.
+    .Select(r => TransitIndexEntry.From(r, catalog.FindStar(r.StarId)))
     .ToArray();
 await File.WriteAllTextAsync(Path.Combine(outputDir, "index.json"), JsonSerializer.Serialize(index, json));
 
