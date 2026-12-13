@@ -1,36 +1,37 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { fetchTransitIndex } from '../api'
-import type { CandidateSummary, TransitIndexEntry } from '../types'
+import { useTransitIndexState } from '../hooks/useTransitIndex'
+import type { CandidateSummary } from '../types'
 import { saveFile, toCsv } from './exportData'
 import { InterestingBadge, ScoreCell, SortableHeader } from './Score'
+import { Empty, Loading, LoadError } from './States'
+import { TransitHeader } from './TransitHeader'
+import { useUrlFlag, useUrlParam } from './urlState'
 import { useNumber, useSorted, type Column } from './useTable'
 
 type Row = CandidateSummary & { starId: number; starName: string }
 type StatusFilter = 'all' | 'unmatched' | 'known' | 'secondary'
 
+const STATUSES: StatusFilter[] = ['all', 'unmatched', 'known', 'secondary']
+
 const statusOf = (c: CandidateSummary): Exclude<StatusFilter, 'all'> =>
   c.matchedPlanet ? 'known' : c.secondaryEclipseOf ? 'secondary' : 'unmatched'
 
-/** /transit/candidates — every candidate from every star, to sort and filter. */
+/** /transit/candidates — every candidate from every star, to sort and filter (filters in the URL). */
 export default function CandidatesPage() {
   const { t } = useTranslation()
   const number = useNumber()
-  const [entries, setEntries] = useState<TransitIndexEntry[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('all')
-  const [interestingOnly, setInterestingOnly] = useState(false)
+  const { index: entries, error: loadError, retry } = useTransitIndexState()
+  const [exportError, setError] = useState<string | null>(null)
+  const [query, setQuery] = useUrlParam('q')
+  const [statusParam, setStatus] = useUrlParam('status', 'all')
+  const status: StatusFilter = STATUSES.includes(statusParam as StatusFilter) ? (statusParam as StatusFilter) : 'all'
+  const [interestingOnly, setInterestingOnly] = useUrlFlag('interesting')
   const deferredQuery = useDeferredValue(query)
 
   useEffect(() => {
     document.title = `${t('transit.all_candidates')} · Transit Lab · Exoplanet Hunter`
-    const controller = new AbortController()
-    fetchTransitIndex(controller.signal)
-      .then(setEntries)
-      .catch((e: unknown) => !controller.signal.aborted && setError(e instanceof Error ? e.message : String(e)))
-    return () => controller.abort()
   }, [t])
 
   const rows = useMemo<Row[]>(
@@ -92,26 +93,22 @@ export default function CandidatesPage() {
 
   return (
     <div className="transit-page">
-      <header className="transit-page__header">
-        <Link to="/">← {t('app.back_to_map')}</Link>
-        <h1>{t('transit.title')}</h1>
+      <TransitHeader active="candidates">
         <p className="muted">{t('transit.all_candidates_intro')}</p>
-        <nav className="transit-tabs" aria-label={t('transit.title')}>
-          <Link className="transit-tabs__tab" to="/transit">{t('transit.stars')}</Link>
-          <span className="transit-tabs__tab transit-tabs__tab--active" aria-current="page">{t('transit.all_candidates')}</span>
-        </nav>
-      </header>
+      </TransitHeader>
 
-      {error && <p className="error">{t('app.error', { message: error })}</p>}
-      {!entries && !error && <p className="muted">{t('app.loading')}</p>}
-      {entries && (
+      {loadError && <LoadError message={loadError} onRetry={retry} />}
+      {exportError && <LoadError message={exportError} />}
+      {!entries && !loadError && <Loading />}
+      {entries && rows.length === 0 && <Empty>{t('transit.no_results_yet')}</Empty>}
+      {entries && rows.length > 0 && (
         <>
           <div className="transit-filters">
             <input type="search" className="sidebar__search" placeholder={t('transit.search_star')} value={query}
               onChange={(e) => setQuery(e.target.value)} aria-label={t('transit.search_star')} />
             <label className="transit-filters__select">
               {t('transit.status_filter')}{' '}
-              <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="all">{t('transit.status_all')}</option>
                 <option value="unmatched">{t('transit.status_unmatched')}</option>
                 <option value="known">{t('transit.status_known')}</option>
@@ -132,9 +129,9 @@ export default function CandidatesPage() {
           </div>
 
           {interestingOnly && interestingCount === 0 ? (
-            <p className="muted">{t('transit.none_interesting')}</p>
+            <Empty>{t('transit.none_interesting')}</Empty>
           ) : sorted.length === 0 ? (
-            <p className="muted">{t('transit.no_match')}</p>
+            <Empty>{t('transit.no_match')}</Empty>
           ) : (
             <div className="table-scroll">
               <table className="transit-index">

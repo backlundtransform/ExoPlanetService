@@ -163,12 +163,16 @@ som har intressanta kandidater.
 
 ## Fas 5: Helhet och finish
 
-- [ ] Gemensam layout för Transit Lab-sidorna: rubrik, flikar (Karta, Lista, Kandidater, Om)
-- [ ] Sidan "Om Transit Lab": hur sökningen och betyget fungerar, begränsningar, länk till
-      metodbeskrivningen, och utfallet från ML-roadmapen (ROC-AUC, kalibrering)
-- [ ] Djuplänkar: zoomläge och vald kandidat i URL:en, så att en vy går att dela
-- [ ] Laddningstillstånd och tomma tillstånd, kontroll i mobil och mörkt läge
-- [ ] Översättning av de nya texterna till övriga språk
+- [x] Gemensam layout för Transit Lab-sidorna: rubrik, flikar (Stjärnor, Karta, Alla kandidater,
+      Om); kartan har en egen adress, `/transit/map`
+- [x] Sidan "Om Transit Lab": hur sökningen och betyget fungerar, begränsningar, länk till
+      metodbeskrivningen, och utfallet från ML-roadmapen (ROC-AUC, precision, Brier, kalibrering)
+- [x] Djuplänkar: zoomläge (`lc`, `pg`), vald transit (`transit`) och filtren i listorna (`q`,
+      `status`, `interesting`) i URL:en, och knappen Kopiera länk
+- [x] Laddningstillstånd och tomma tillstånd (laddar, fel med Försök igen, inga träffar),
+      kontrollerat i smal vy; sajten har bara mörkt tema
+- [x] Översättning av de nya texterna till övriga 14 språk
+- [ ] Web-deploy
 
 ## Ordning och beroenden
 

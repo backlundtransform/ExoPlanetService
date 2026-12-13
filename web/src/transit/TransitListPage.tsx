@@ -1,36 +1,33 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { fetchTransitIndex } from '../api'
 import { useCatalog } from '../hooks/useCatalog'
+import { useTransitIndexState } from '../hooks/useTransitIndex'
 import type { TransitIndexEntry } from '../types'
 import { InterestingBadge, ScoreCell, SortableHeader } from './Score'
+import { Empty, Loading, LoadError } from './States'
+import { TransitHeader } from './TransitHeader'
+import { useUrlFlag, useUrlParam } from './urlState'
 import { byStarId, INTERESTING_COLOR, TRANSIT_COLOR, withTransitStars } from './transitLayer'
 import { useSorted, type Column } from './useTable'
 
 // The map pulls in three.js; the list does not need it.
 const StarMap = lazy(() => import('../StarMap'))
 
-/** /transit — stars with a precomputed TESS transit search, as a table or (`?view=map`) on the sky. */
-export default function TransitListPage() {
+/**
+ * /transit (table) and /transit/map (on the sky): the stars with a precomputed TESS transit
+ * search. Search and filter are in the URL (`q`, `interesting`) and carried between the two.
+ */
+export default function TransitListPage({ view }: { view: 'list' | 'map' }) {
   const { t } = useTranslation()
-  const [params, setParams] = useSearchParams()
-  const view = params.get('view') === 'map' ? 'map' : 'list'
-  const setView = (v: 'map' | 'list') => setParams(v === 'map' ? { view: 'map' } : {}, { replace: true })
-  const [entries, setEntries] = useState<TransitIndexEntry[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
-  const [interestingOnly, setInterestingOnly] = useState(false)
+  const { index: entries, error, retry } = useTransitIndexState()
+  const [query, setQuery] = useUrlParam('q')
+  const [interestingOnly, setInterestingOnly] = useUrlFlag('interesting')
   const deferredQuery = useDeferredValue(query)
 
   useEffect(() => {
-    document.title = 'Transit Lab · Exoplanet Hunter'
-    const controller = new AbortController()
-    fetchTransitIndex(controller.signal)
-      .then(setEntries)
-      .catch((e: unknown) => !controller.signal.aborted && setError(e instanceof Error ? e.message : String(e)))
-    return () => controller.abort()
-  }, [])
+    document.title = `${view === 'map' ? `${t('transit.view_map')} · ` : ''}Transit Lab · Exoplanet Hunter`
+  }, [view, t])
 
   const columns = useMemo<Column<TransitIndexEntry>[]>(() => [
     { key: 'star', label: t('transit.star'), sortValue: (e) => e.starName },
@@ -49,28 +46,20 @@ export default function TransitListPage() {
 
   const { sorted, sort, choose } = useSorted(filtered, columns, { key: 'star', direction: 'asc' })
   const interestingStars = entries?.filter((e) => (e.interestingCandidates ?? 0) > 0).length ?? 0
+  const carry = new URLSearchParams({ ...(query ? { q: query } : {}), ...(interestingOnly ? { interesting: '1' } : {}) }).toString()
 
   return (
     <div className="transit-page">
-      <header className="transit-page__header">
-        <Link to="/">← {t('app.back_to_map')}</Link>
-        <h1>{t('transit.title')}</h1>
+      <TransitHeader active={view} carry={carry}>
         <p className="muted">{t('transit.intro')}</p>
-        <nav className="transit-tabs" aria-label={t('transit.title')}>
-          <span className="transit-tabs__tab transit-tabs__tab--active" aria-current="page">{t('transit.stars')}</span>
-          <Link className="transit-tabs__tab" to="/transit/candidates">{t('transit.all_candidates')}</Link>
-        </nav>
-      </header>
+      </TransitHeader>
 
-      {error && <p className="error">{t('app.error', { message: error })}</p>}
-      {!entries && !error && <p className="muted">{t('app.loading')}</p>}
-      {entries && (
+      {error && <LoadError message={error} onRetry={retry} />}
+      {!entries && !error && <Loading />}
+      {entries && entries.length === 0 && <Empty>{t('transit.no_results_yet')}</Empty>}
+      {entries && entries.length > 0 && (
         <>
           <div className="transit-filters">
-            <div className="view-toggle" role="group" aria-label={t('transit.view')}>
-              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>☰ {t('transit.view_list')}</button>
-              <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>✦ {t('transit.view_map')}</button>
-            </div>
             <input type="search" className="sidebar__search" placeholder={t('transit.search_star')} value={query}
               onChange={(e) => setQuery(e.target.value)} aria-label={t('transit.search_star')} />
             <label className="sidebar__filter">
@@ -79,12 +68,12 @@ export default function TransitListPage() {
             </label>
           </div>
 
-          {view === 'map' ? (
+          {interestingOnly && interestingStars === 0 ? (
+            <Empty>{t('transit.none_interesting')}</Empty>
+          ) : view === 'map' ? (
             <TransitMap entries={filtered} all={entries} />
-          ) : interestingOnly && interestingStars === 0 ? (
-            <p className="muted">{t('transit.none_interesting')}</p>
           ) : sorted.length === 0 ? (
-            <p className="muted">{t('transit.no_match')}</p>
+            <Empty>{t('transit.no_match')}</Empty>
           ) : (
             <div className="table-scroll">
               <table className="transit-index">
@@ -108,7 +97,7 @@ export default function TransitListPage() {
               </table>
             </div>
           )}
-          <p className="muted small">{t('transit.top_score_help')}</p>
+          {view === 'list' && <p className="muted small">{t('transit.top_score_help')}</p>}
         </>
       )}
     </div>
@@ -123,8 +112,8 @@ function TransitMap({ entries, all }: { entries: TransitIndexEntry[]; all: Trans
   const marked = useMemo(() => byStarId(entries), [entries])
   const stars = useMemo(() => (catalog ? withTransitStars(catalog.stars, all) : []), [catalog, all])
 
-  if (error) return <p className="error">{t('app.error', { message: error })}</p>
-  if (!catalog) return <p className="muted">{t('app.loading')}</p>
+  if (error) return <LoadError message={error} />
+  if (!catalog) return <Loading />
   return (
     <>
       <p className="map-legend small">
@@ -133,7 +122,7 @@ function TransitMap({ entries, all }: { entries: TransitIndexEntry[]; all: Trans
         <span className="muted">{t('transit.map_help', { count: entries.length })}</span>
       </p>
       <div className="transit-map">
-        <Suspense fallback={<p className="muted">{t('app.loading')}</p>}>
+        <Suspense fallback={<Loading />}>
           <StarMap stars={stars} habitableStars={catalog.habitableStars} transit={marked} dimUnmarked
             onSelectStar={(id) => navigate(marked.has(id) ? `/transit/${id}` : `/star/${id}`)} />
         </Suspense>

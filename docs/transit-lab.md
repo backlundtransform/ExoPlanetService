@@ -225,9 +225,24 @@ The analysed stars are also on the star map:
   and gold with a pulsing ring when it has an interesting candidate. Clicking a coloured star
   opens its analysis. The layer is in the URL (`/?layer=transit`), and `&focus=<starId>` turns
   the sky to a star: **Show on the map** on a star's page links there.
-- `/transit?view=map` shows the same stars on the sky instead of in the table, with the same
+- `/transit/map` shows the same stars on the sky instead of in the table, with the same
   search and filter, and the rest of the catalogue faint.
 - The 3D system view links to the analysis with the star's top unmatched score.
+
+The Transit Lab pages share one header with four tabs: **Stars** (`/transit`), **Map**
+(`/transit/map`), **All candidates** (`/transit/candidates`) and **About** (`/transit/about`),
+which explains the search, the planet score and its evaluation, and the limitations in plain
+words. Every view keeps its state in the URL, so a link shows the same thing:
+
+| Page | Parameter | Meaning |
+|---|---|---|
+| Stars, Map | `q`, `interesting=1` | Search text, only stars with interesting candidates |
+| All candidates | `q`, `status=known\|unmatched\|secondary`, `interesting=1` | Search, which signals, only interesting ones |
+| A star | `lc=<from>,<to>`, `pg=<from>,<to>` | Zoom of the light curve (BTJD) and the periodogram (days) |
+| A star | `transit=<candidate>.<n>` | Opens transit-by-transit for a candidate at its n-th transit (both from 1) |
+
+**Copy link** on a star's page copies the current view, and the old `/transit?view=map` still
+redirects to `/transit/map`.
 
 `index.json` carries each star's right ascension (hours), declination (degrees) and distance
 (parsecs). For catalogue stars they come from the catalogue when the index is rebuilt; the map
