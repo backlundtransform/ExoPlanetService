@@ -63,6 +63,16 @@ function toBase64(blob: Blob): Promise<string> {
   })
 }
 
+/**
+ * The public address of the current view. In the Android app the page runs at https://localhost/,
+ * which means nothing to anyone else, so the same path is put on the website instead.
+ */
+export function shareableUrl(): string {
+  if (!Capacitor.isNativePlatform()) return window.location.href
+  const { pathname, search, hash } = window.location
+  return `https://exoplanethunter.com/astro3d${pathname}${search}${hash}`
+}
+
 /** Copies text to the clipboard; falls back to a hidden text area where the Clipboard API is missing. */
 export async function copyText(text: string): Promise<void> {
   try {

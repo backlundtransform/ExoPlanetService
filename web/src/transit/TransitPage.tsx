@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, fetchTransit } from '../api'
 import type { KnownPlanetStatus, TransitCandidate, TransitResult } from '../types'
 import { Chart, type ChartExport, type ChartMarker } from './Chart'
-import { copyText, ephemerisText, fileSafe, provenance } from './exportData'
+import { copyText, ephemerisText, fileSafe, provenance, shareableUrl } from './exportData'
 import { InterestingBadge, VettingBadge } from './Score'
 import { Empty, Loading, LoadError } from './States'
 import { TransitHeader } from './TransitHeader'
@@ -91,7 +91,7 @@ function TransitReport({ result }: { result: TransitResult }) {
   const onPeriodogramView = useCallback((v: [number, number] | null) => writeParam('pg', formatRange(v)), [writeParam])
   const [copied, setCopied] = useState(false)
   const copyLink = async () => {
-    await copyText(window.location.href)
+    await copyText(shareableUrl())
     setCopied(true)
     window.setTimeout(() => setCopied(false), 2000)
   }
