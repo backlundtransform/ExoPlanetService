@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^7.6.10",
-    "@capacitor/cli": "^7.6.11",
+    "@capacitor/cli": "^9.2.1",
     "@capacitor/core": "^7.4.3",
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/geolocation": "^7.1.5",
