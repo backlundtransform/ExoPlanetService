@@ -16,6 +16,11 @@ import {
   makeScaleRadiusFn,
   scaleStarRadiusToUnits,
 } from './utils'
+import { shaderStyle, STYLES, useGraphicsStyle } from './world/graphics'
+import { deriveWorld } from './world/physics'
+import { StarGlobe } from './world/StarGlobe'
+import { StylePicker } from './world/StylePicker'
+import './world/world.css'
 
 interface ExoplanetSystemProps {
   system: StarSystem
@@ -31,9 +36,15 @@ export const ExoplanetSystem: React.FC<ExoplanetSystemProps> = ({ system, onBack
   const { star, planets } = system
   const unknown = t('app.unknown')
 
+  const [style, setStyle] = useGraphicsStyle()
+  const classic = style === 'classic'
+  const worlds = useMemo(() => new Map(planets.map((p) => [p.id, deriveWorld(p, star)])), [planets, star])
+
   const scaleDistanceFn = useMemo(() => makeScaleDistanceFn(planets, 200), [planets])
   const scaleRadiusFn = useMemo(() => makeScaleRadiusFn(planets, 5, 0.8), [planets])
   const maxDistance = scaleDistanceFn(Math.max(0, ...planets.map((p) => p.meanDistance ?? 0)))
+  const starRadius = scaleStarRadiusToUnits(star.radius ?? 1, maxDistance)
+  const closest = scaleDistanceFn(Math.min(...planets.map((p) => p.meanDistance || Infinity)))
   const cameraZ = Math.max(maxDistance * 1.5, 30)
 
   return (
@@ -104,7 +115,12 @@ export const ExoplanetSystem: React.FC<ExoplanetSystemProps> = ({ system, onBack
         <pointLight position={[0, 0, 0]} intensity={2} />
         <Stars radius={300} depth={60} count={10000} factor={7} saturation={0} fade speed={1} />
 
-        <Star radius={scaleStarRadiusToUnits(star.radius ?? 1, maxDistance)} spectralType={star.type ?? ''} onHover={setHoveredStar} />
+        {classic ? (
+          <Star radius={starRadius} spectralType={star.type ?? ''} onHover={setHoveredStar} />
+        ) : (
+          <StarGlobe radius={Math.max(starRadius, Math.min(2.2, closest * 0.4))} teff={star.teff ?? 5500} style={shaderStyle(style)}
+            onPointerOver={() => setHoveredStar(true)} onPointerOut={() => setHoveredStar(false)} />
+        )}
         {star.habZoneMin != null && star.habZoneMax != null && (
           <HabitableZone innerRadius={star.habZoneMin} outerRadius={star.habZoneMax} scaleDistanceFn={scaleDistanceFn} />
         )}
@@ -124,16 +140,27 @@ export const ExoplanetSystem: React.FC<ExoplanetSystemProps> = ({ system, onBack
               scaleDistanceFn={scaleDistanceFn}
               scaleRadiusFn={scaleRadiusFn}
               onHover={setHoveredPlanet}
+              detailed={classic ? undefined : { world: worlds.get(planet.id)!, style: shaderStyle(style) }}
             />
           </React.Fragment>
         ))}
 
         <EffectComposer>
-          <Bloom intensity={1.5} kernelSize={3} luminanceThreshold={0.1} luminanceSmoothing={0.9} />
+          {/* The detailed planets have real highlights; only the star and lava should bloom. */}
+          <Bloom intensity={classic ? 1.5 : 0.9} kernelSize={3} luminanceThreshold={classic ? 0.1 : 0.9} luminanceSmoothing={classic ? 0.9 : 0.2} />
         </EffectComposer>
 
         <OrbitControls />
       </Canvas>
+
+      <div className="system-bar">
+        <StylePicker value={style} options={STYLES} onChange={setStyle} />
+        <nav className="system-bar__planets" aria-label={t('world.visit_planet')}>
+          {planets.map((p) => (
+            <Link key={p.id} to={`/star/${star.id}/planet/${p.id}`} title={t('world.visit_planet')}>🪐 {p.name}</Link>
+          ))}
+        </nav>
+      </div>
     </div>
   )
 }

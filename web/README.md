@@ -37,6 +37,16 @@ To use production data instead, start the dev server with
 |---|---|
 | `/astro3d/` | Star map with a searchable star list |
 | `/astro3d/star/{id}` | 3D view of one star system. The link can be shared |
+| `/astro3d/star/{id}/planet/{planetId}` | One planet from space, or from its surface with `?view=surface`. `?lab=1` opens the graphics lab |
+| `/astro3d/lab` | Graphics lab: one planet of each kind to try the graphics on |
+
+## Planet graphics
+
+`src/world/physics.ts` turns the catalogue's numbers into a `World`: rock or gas, tidal locking, air,
+temperature, water and colours. The shaders in `src/world/shaders.ts` draw only from that, both the
+globe and the landscape. Values nobody knows are random but repeatable (seeded by the planet's id), and
+the page labels every value as data, calculated or assumed. The system view starts in the natural style;
+change `DEFAULT_STYLE` in `src/world/graphics.ts` to start in another.
 
 ## PWA
 

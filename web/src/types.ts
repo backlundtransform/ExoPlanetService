@@ -39,6 +39,8 @@ export interface Planet {
   sFluxMean: number | null
   teqMean: number | null
   tsMean: number | null
+  tsMin: number | null
+  tsMax: number | null
   period: number | null
   semMajorAxis: number | null
   eccentricity: number | null

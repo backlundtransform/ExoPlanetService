@@ -7,6 +7,8 @@ import './i18n'
 // Each view pulls in the 3D libraries; loading them lazily gets the shell on screen first.
 const MapPage = lazy(() => import('./MapPage'))
 const SystemPage = lazy(() => import('./SystemPage'))
+const PlanetPage = lazy(() => import('./world/PlanetPage'))
+const LabPage = lazy(() => import('./world/LabPage'))
 const TransitListPage = lazy(() => import('./transit/TransitListPage'))
 const TransitPage = lazy(() => import('./transit/TransitPage'))
 const CandidatesPage = lazy(() => import('./transit/CandidatesPage'))
@@ -22,6 +24,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<MapPage />} />
           <Route path="/star/:id" element={<SystemPage />} />
+          <Route path="/star/:id/planet/:planetId" element={<PlanetPage />} />
+          <Route path="/lab" element={<LabPage />} />
           <Route path="/transit" element={<TransitList />} />
           <Route path="/transit/map" element={<TransitListPage view="map" />} />
           <Route path="/transit/candidates" element={<CandidatesPage />} />
