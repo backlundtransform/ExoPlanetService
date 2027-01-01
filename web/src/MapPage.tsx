@@ -68,6 +68,7 @@ export default function MapPage() {
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <h1 className="sidebar__title">{t('app.title')}</h1>
         <Link className="sidebar__link" to="/transit">🔭 {t('transit.title')}</Link>
+        <Link className="sidebar__link" to="/lab">🧪 {t('world.lab')}</Link>
 
         <input
           className="sidebar__search"

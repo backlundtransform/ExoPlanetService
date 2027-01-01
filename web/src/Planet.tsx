@@ -1,9 +1,11 @@
 import React, { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Mesh } from 'three'
+import type { Group } from 'three'
 import type { Planet as PlanetData } from './types'
 import { usePlanetMaterial } from './planetMaterial'
 import { getPositionFromAngle } from './utils'
+import type { World } from './world/physics'
+import { PlanetGlobe } from './world/PlanetGlobe'
 
 interface PlanetProps {
   planet: PlanetData
@@ -12,6 +14,8 @@ interface PlanetProps {
   /** All planets of the system; the fastest one sets the animation speed. */
   planets: PlanetData[]
   onHover: (planet: PlanetData | null) => void
+  /** Draw from physical properties in this shader style; left out, the planet gets its class's texture. */
+  detailed?: { world: World; style: number }
   orbitSpeedMultiplier?: number // global speed multiplier
 }
 
@@ -21,12 +25,12 @@ export const Planet: React.FC<PlanetProps> = ({
   scaleRadiusFn,
   planets,
   onHover,
+  detailed,
   orbitSpeedMultiplier = 0.3, // Långsammare rotation som default
 }) => {
-  const ref = useRef<Mesh>(null)
+  const ref = useRef<Group>(null)
 
   const scaledRadius = scaleRadiusFn(planet.radius ?? 0)
-  const material = usePlanetMaterial(planet)
 
   const a = scaleDistanceFn(planet.meanDistance ?? 0)
   const e = planet.eccentricity ?? 0
@@ -54,12 +58,27 @@ export const Planet: React.FC<PlanetProps> = ({
   })
 
   return (
-    <mesh
-      ref={ref}
-      onPointerOver={() => onHover(planet)}
-      onPointerOut={() => onHover(null)}
-    >
-      <sphereGeometry args={[scaledRadius, 32, 32]} />
+    <group ref={ref}>
+      {detailed ? (
+        <PlanetGlobe
+          world={detailed.world}
+          style={detailed.style}
+          radius={scaledRadius}
+          onPointerOver={() => onHover(planet)}
+          onPointerOut={() => onHover(null)}
+        />
+      ) : (
+        <TexturedPlanet planet={planet} radius={scaledRadius} onHover={onHover} />
+      )}
+    </group>
+  )
+}
+
+function TexturedPlanet({ planet, radius, onHover }: { planet: PlanetData; radius: number; onHover: PlanetProps['onHover'] }) {
+  const material = usePlanetMaterial(planet)
+  return (
+    <mesh onPointerOver={() => onHover(planet)} onPointerOut={() => onHover(null)}>
+      <sphereGeometry args={[radius, 32, 32]} />
       <primitive object={material} attach="material" />
     </mesh>
   )
